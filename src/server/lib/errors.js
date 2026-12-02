@@ -28,6 +28,10 @@ const CODES = {
   RELAY_RADIUS_EXCEEDED: [403, 'You are too far from the lecturer to use a relay code. Move closer.'],
   ISSUER_MOVED: [403, 'You have moved from where your attendance was recorded. Return to your seat to share a code.'],
   NOT_YET_VERIFIED: [403, 'Your own attendance must be recorded before you can share a code.'],
+  // Account recovery (Section 7.4). These never say whether an account exists.
+  RECOVERY_ANSWER_INCORRECT: [401, 'That answer does not match. Check your spelling and try again.'],
+  RECOVERY_THROTTLED: [429, 'Too many attempts. Wait about fifteen minutes, then try again.'],
+  RECOVERY_TICKET_INVALID: [400, 'This reset has expired or has already been used. Start again.'],
   // Supporting codes for routes outside the attendance pipeline.
   NOT_FOUND: [404, 'Not found.'],
   CONFLICT: [409, 'That record already exists.'],

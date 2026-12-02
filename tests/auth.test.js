@@ -188,9 +188,64 @@ describe('Authentication and device binding', () => {
     expect(byAdmin.status).toBe(201);
     const student = await h.request(h.app).post('/api/auth/register').send({
       username: 'selfreg', email: 'selfreg@tally.test', password: 'long-enough-pw', matricNumber: 'F/ND/23/999', fullName: 'Self Reg',
+      securityQuestion: 'What city were you born in?', securityAnswer: 'Enugu',
     });
     expect(student.status).toBe(201);
     expect(student.body.user.role).toBe('student');
+  });
+
+  test('a student must pick a security question to register themselves', async () => {
+    const res = await h.request(h.app).post('/api/auth/register').send({
+      username: 'noquestion', email: 'noquestion@tally.test', password: 'long-enough-pw', matricNumber: 'F/ND/23/998', fullName: 'No Question',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('INVALID_INPUT');
+  });
+
+  test('a forgotten password can be reset with the security answer', async () => {
+    const email = 'forgot@tally.test';
+    const created = await h.request(h.app).post('/api/auth/register').send({
+      username: 'forgetful', email, password: 'original-password', matricNumber: 'F/ND/23/997', fullName: 'For Getful',
+      securityQuestion: 'What was the name of your first pet?', securityAnswer: '  Bingo ',
+    });
+    expect(created.status).toBe(201);
+
+    const asked = await h.request(h.app).post('/api/auth/recovery/question').send({ email });
+    expect(asked.status).toBe(200);
+    expect(asked.body.question).toBe('What was the name of your first pet?');
+
+    const wrong = await h.request(h.app).post('/api/auth/recovery/verify').send({ email, answer: 'Rex' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.error).toBe('RECOVERY_ANSWER_INCORRECT');
+
+    // Answers are compared case-insensitively and with surrounding space trimmed.
+    const ok = await h.request(h.app).post('/api/auth/recovery/verify').send({ email, answer: 'bingo' });
+    expect(ok.status).toBe(200);
+    expect(typeof ok.body.ticket).toBe('string');
+
+    const reset = await h.request(h.app).post('/api/auth/recovery/reset').send({ ticket: ok.body.ticket, password: 'brand-new-password' });
+    expect(reset.status).toBe(200);
+
+    // The ticket is single use.
+    const replay = await h.request(h.app).post('/api/auth/recovery/reset').send({ ticket: ok.body.ticket, password: 'another-password' });
+    expect(replay.status).toBe(400);
+    expect(replay.body.error).toBe('RECOVERY_TICKET_INVALID');
+
+    const stale = await h.request(h.app).post('/api/auth/login').send({ email, password: 'original-password' });
+    expect(stale.status).toBe(401);
+    const fresh = await h.request(h.app).post('/api/auth/login').send({ email, password: 'brand-new-password' });
+    expect(fresh.status).toBe(200);
+  });
+
+  test('an unknown email still gets a question, so addresses cannot be probed', async () => {
+    const res = await h.request(h.app).post('/api/auth/recovery/question').send({ email: 'nobody@tally.test' });
+    expect(res.status).toBe(200);
+    expect(typeof res.body.question).toBe('string');
+    const again = await h.request(h.app).post('/api/auth/recovery/question').send({ email: 'nobody@tally.test' });
+    expect(again.body.question).toBe(res.body.question);
+    const verify = await h.request(h.app).post('/api/auth/recovery/verify').send({ email: 'nobody@tally.test', answer: 'anything' });
+    expect(verify.status).toBe(401);
+    expect(verify.body.error).toBe('RECOVERY_ANSWER_INCORRECT');
   });
 
   test('role guards: a student cannot reach lecturer routes', async () => {

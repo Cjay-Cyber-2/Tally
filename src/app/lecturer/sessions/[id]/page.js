@@ -1,12 +1,13 @@
-'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { api } from '@/lib/api';
-import { usePoll } from '@/lib/usePoll';
-import { fmtTime, STAFF } from '@/lib/format';
-import Shell from '@/components/Shell';
-import { Alert, Field, StatusBadge } from '@/components/ui';
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { usePoll } from "@/lib/usePoll";
+import { fmtTime, STAFF } from "@/lib/format";
+import Shell from "@/components/Shell";
+import { Alert, Field, StatusBadge } from "@/components/ui";
+import Icon from "@/components/Icon";
 
 function TreeNode({ node }) {
   return (
@@ -14,9 +15,14 @@ function TreeNode({ node }) {
       <span className="node">
         <strong>{node.matricNumber}</strong> {node.fullName}
         <span className="muted small">
-          {' '}
-          · {node.hopDepth === 0 ? 'scanned directly (hop 0)' : `hop ${node.hopDepth}`}
-          {node.hopDepth > 0 && node.separationM != null ? ` · ${Number(node.separationM).toFixed(1)} m from parent` : ''}
+          {" "}
+          ·{" "}
+          {node.hopDepth === 0
+            ? "scanned directly (hop 0)"
+            : `hop ${node.hopDepth}`}
+          {node.hopDepth > 0 && node.separationM != null
+            ? ` · ${Number(node.separationM).toFixed(1)} m from parent`
+            : ""}
         </span>
       </span>
       {node.children && node.children.length ? (
@@ -32,10 +38,20 @@ function TreeNode({ node }) {
 
 function clusterAlert(c) {
   if (!c) return null;
-  if (c.status === 'session_flagged')
-    return { kind: 'error', text: `Cluster-based location validation flagged this session. ${c.detail || ''}` };
-  if (c.status === 'skipped') return { kind: 'info', text: 'Cluster validation not applied (too few submissions).' };
-  return { kind: 'ok', text: `Cluster-based location validation applied. ${c.detail || ''}` };
+  if (c.status === "session_flagged")
+    return {
+      kind: "error",
+      text: `Cluster-based location validation flagged this session. ${c.detail || ""}`,
+    };
+  if (c.status === "skipped")
+    return {
+      kind: "info",
+      text: "Cluster validation not applied (too few submissions).",
+    };
+  return {
+    kind: "ok",
+    text: `Cluster-based location validation applied. ${c.detail || ""}`,
+  };
 }
 
 function Live() {
@@ -46,9 +62,9 @@ function Live() {
   const [error, setError] = useState(null);
   const [projector, setProjector] = useState(false);
   const [students, setStudents] = useState([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [pick, setPick] = useState(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
   const [marking, setMarking] = useState(false);
   const [markMsg, setMarkMsg] = useState(null);
   const [closing, setClosing] = useState(false);
@@ -56,7 +72,7 @@ function Live() {
 
   const session = roster && roster.session;
   const isOpen = !closed && (!session || session.open);
-  const isRelay = session && session.scanMode === 'relay';
+  const isRelay = session && session.scanMode === "relay";
 
   const pollRoster = useCallback(
     async (signal) => {
@@ -64,12 +80,12 @@ function Live() {
         const r = await api(`/sessions/${id}/roster`, { signal });
         setRoster(r);
         setError(null);
-        if (r.session.scanMode === 'relay') {
+        if (r.session.scanMode === "relay") {
           const t = await api(`/sessions/${id}/tree`, { signal });
           setTree(t);
         }
       } catch (e) {
-        if (e.name !== 'AbortError') setError(e.message);
+        if (e.name !== "AbortError") setError(e.message);
       }
     },
     [id],
@@ -79,7 +95,7 @@ function Live() {
       try {
         setToken(await api(`/sessions/${id}/token`, { signal }));
       } catch (e) {
-        if (e.name !== 'AbortError' && e.status !== 0) setToken(null);
+        if (e.name !== "AbortError" && e.status !== 0) setToken(null);
       }
     },
     [id],
@@ -104,27 +120,37 @@ function Live() {
 
   useEffect(() => {
     if (!projector) return undefined;
-    const onKey = (e) => e.key === 'Escape' && setProjector(false);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const onKey = (e) => e.key === "Escape" && setProjector(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [projector]);
 
   function toggleProjector(on) {
     setProjector(on);
     try {
-      if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (on && document.documentElement.requestFullscreen)
+        document.documentElement.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement)
+        document.exitFullscreen().catch(() => {});
     } catch {
       /* fullscreen optional */
     }
   }
 
-  const presentIds = useMemo(() => new Set(((roster && roster.records) || []).map((r) => r.studentId)), [roster]);
+  const presentIds = useMemo(
+    () => new Set(((roster && roster.records) || []).map((r) => r.studentId)),
+    [roster],
+  );
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return [];
     return students
-      .filter((s) => !presentIds.has(s.studentId) && (s.matricNumber.toLowerCase().includes(q) || (s.fullName || '').toLowerCase().includes(q)))
+      .filter(
+        (s) =>
+          !presentIds.has(s.studentId) &&
+          (s.matricNumber.toLowerCase().includes(q) ||
+            (s.fullName || "").toLowerCase().includes(q)),
+      )
       .slice(0, 8);
   }, [students, search, presentIds]);
 
@@ -134,28 +160,37 @@ function Live() {
     setMarking(true);
     setMarkMsg(null);
     try {
-      await api(`/sessions/${id}/manual`, { method: 'POST', body: { studentId: pick.studentId, reason: reason.trim() } });
-      setMarkMsg({ kind: 'ok', text: `${pick.fullName} marked present.` });
+      await api(`/sessions/${id}/manual`, {
+        method: "POST",
+        body: { studentId: pick.studentId, reason: reason.trim() },
+      });
+      setMarkMsg({ kind: "ok", text: `${pick.fullName} marked present.` });
       setPick(null);
-      setReason('');
-      setSearch('');
+      setReason("");
+      setSearch("");
       pollRoster(new AbortController().signal);
     } catch (err) {
-      setMarkMsg({ kind: 'error', text: err.message });
+      setMarkMsg({ kind: "error", text: err.message });
     }
     setMarking(false);
   }
 
   async function closeSession() {
-    if (!window.confirm('Close this session? Students will no longer be able to mark attendance.')) return;
+    if (
+      !window.confirm(
+        "Close this session? Students will no longer be able to mark attendance.",
+      )
+    )
+      return;
     setClosing(true);
     try {
-      const d = await api(`/sessions/${id}/close`, { method: 'POST' });
+      const d = await api(`/sessions/${id}/close`, { method: "POST" });
       setClosed(d);
       setProjector(false);
       setToken(null);
       try {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        if (document.fullscreenElement)
+          document.exitFullscreen().catch(() => {});
       } catch {
         /* ignore */
       }
@@ -172,10 +207,16 @@ function Live() {
   if (projector && isOpen) {
     return (
       <div className="projector" role="dialog" aria-label="Projector view">
-        <button type="button" className="btn btn-sm" onClick={() => toggleProjector(false)}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => toggleProjector(false)}
+        >
           Exit (Esc)
         </button>
-        <div className="pj-title">{session ? `${session.courseCode} attendance` : 'Attendance'}</div>
+        <div className="pj-title">
+          {session ? `${session.courseCode} attendance` : "Attendance"}
+        </div>
         {token ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={token.qrDataUrl} alt="Attendance QR code" />
@@ -191,14 +232,31 @@ function Live() {
 
   return (
     <>
-      <div className="row row-between" style={{ marginBottom: '.75rem' }}>
+      <div className="page-head">
         <div>
-          <h1 style={{ marginBottom: 0 }}>{session ? `${session.courseCode} – ${session.courseTitle}` : 'Session'}</h1>
+          <div className="eyebrow">
+            {isOpen ? "Taking check-ins" : "Register closed"}
+          </div>
+          <h1>
+            {session
+              ? `${session.courseCode} – ${session.courseTitle}`
+              : "Session"}
+          </h1>
           <span className="muted small">
-            {session ? (session.scanMode === 'relay' ? 'Relay Mode' : 'Direct Mode') : ''} {isOpen ? <span className="badge badge-open">open</span> : <span className="badge">closed</span>}
+            {session
+              ? session.scanMode === "relay"
+                ? "Passing phone to phone"
+                : "Scanned from a screen"
+              : ""}{" "}
+            {isOpen ? (
+              <span className="badge badge-open">open</span>
+            ) : (
+              <span className="badge">closed</span>
+            )}
           </span>
         </div>
         <Link href="/lecturer" className="btn btn-ghost btn-sm">
+          <Icon name="back" size={16} />
           Dashboard
         </Link>
       </div>
@@ -209,7 +267,10 @@ function Live() {
           <h2 id="closed-h">Session closed</h2>
           <p>{closed.totalRecords} attendance record(s) saved.</p>
           {cluster ? <Alert kind={cluster.kind}>{cluster.text}</Alert> : null}
-          <Link className="btn btn-primary" href={`/lecturer/sessions/${id}/report`}>
+          <Link
+            className="btn btn-primary"
+            href={`/lecturer/sessions/${id}/report`}
+          >
             View report
           </Link>
         </section>
@@ -218,76 +279,168 @@ function Live() {
       <div className="live">
         {isOpen ? (
           <section className="card live-qr" aria-labelledby="qr-h">
-            <h2 id="qr-h">Attendance code</h2>
-            {isRelay ? <p className="muted small">Show this to the students nearest you. Their phones will pass it on.</p> : null}
+            <h2 id="qr-h">The code</h2>
+            <p className="muted small">
+              {isRelay
+                ? "Show this to the students nearest you. Once they are counted, their phones carry it to the rows behind."
+                : "Put this on the projector or hold up your phone. Everyone scans the same code."}
+            </p>
             <div className="qr-box">
               {token ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={token.qrDataUrl} alt="Rotating attendance QR code" width={600} height={600} />
+                <img
+                  src={token.qrDataUrl}
+                  alt="Rotating attendance QR code"
+                  width={600}
+                  height={600}
+                />
               ) : (
-                <p style={{ padding: '4rem 1rem', color: '#000' }}>Loading code…</p>
+                <p style={{ padding: "4rem 1rem", color: "#000" }}>
+                  Loading code…
+                </p>
               )}
             </div>
-            <div className="row" style={{ justifyContent: 'center', marginTop: '.75rem' }}>
-              <button type="button" className="btn" onClick={() => toggleProjector(true)}>
+            <div
+              className="row"
+              style={{ justifyContent: "center", marginTop: ".75rem" }}
+            >
+              <button
+                type="button"
+                className="btn"
+                onClick={() => toggleProjector(true)}
+              >
                 Fullscreen / projector
               </button>
-              <button type="button" className="btn btn-danger" onClick={closeSession} disabled={closing}>
-                {closing ? 'Closing…' : 'Close session'}
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={closeSession}
+                disabled={closing}
+              >
+                {closing ? "Closing…" : "Close session"}
               </button>
             </div>
-            <p className="hint">The code changes every few seconds.</p>
+            <p className="hint">
+              The code changes every few seconds, so a photo of it is useless a
+              moment later.
+            </p>
           </section>
         ) : null}
 
         <div>
           <div className="stats">
             <div className="stat" aria-live="polite">
+              <div className="stat-label">
+                <span>On the register</span>
+                <Icon name="check" size={19} />
+              </div>
               <b>
                 {present} / {enrolled}
               </b>
-              Present / enrolled
+              <span className="stat-note">
+                {enrolled - present > 0
+                  ? `${enrolled - present} still to check in`
+                  : "Everyone enrolled is counted"}
+              </span>
             </div>
             <div className="stat">
-              <b>{roster ? roster.records.filter((r) => r.anomalies && r.anomalies.length).length : 0}</b>Flagged
+              <div className="stat-label">
+                <span>Worth a look</span>
+                <Icon name="pin" size={19} />
+              </div>
+              <b>
+                {roster
+                  ? roster.records.filter(
+                      (r) => r.anomalies && r.anomalies.length,
+                    ).length
+                  : 0}
+              </b>
+              <span className="stat-note">
+                Check-ins whose location looked off
+              </span>
             </div>
           </div>
 
           {isOpen ? (
-            <form className="card" onSubmit={mark}>
-              <h2>Mark present manually</h2>
-              <p className="muted small">For a student whose phone is not working. A reason is required and is recorded.</p>
-              <Alert kind={markMsg ? markMsg.kind : 'info'}>{markMsg && markMsg.text}</Alert>
-              <Field id="find" label="Find enrolled student">
-                <input id="find" value={search} onChange={(e) => { setSearch(e.target.value); setPick(null); }} placeholder="Matric number or name" autoComplete="off" />
-              </Field>
-              {matches.length && !pick ? (
-                <ul className="list" aria-label="Matching students">
-                  {matches.map((s) => (
-                    <li key={s.studentId}>
-                      <button type="button" className="btn btn-ghost btn-block" onClick={() => { setPick(s); setSearch(`${s.matricNumber} ${s.fullName}`); }}>
-                        {s.matricNumber} · {s.fullName}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {pick ? (
-                <>
-                  <Field id="reason" label={`Reason for marking ${pick.fullName}`}>
-                    <input id="reason" required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. phone battery dead" />
-                  </Field>
-                  <button className="btn btn-primary" disabled={marking || !reason.trim()}>
-                    {marking ? 'Saving…' : 'Mark present'}
-                  </button>
-                </>
-              ) : null}
-            </form>
+            <details className="card manual-attendance">
+              <summary>Mark a student present manually</summary>
+              <form onSubmit={mark}>
+                <p className="muted small">
+                  For a student whose phone is not working. A reason is required
+                  and is recorded.
+                </p>
+                <Alert kind={markMsg ? markMsg.kind : "info"}>
+                  {markMsg && markMsg.text}
+                </Alert>
+                <Field id="find" label="Find enrolled student">
+                  <input
+                    id="find"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPick(null);
+                    }}
+                    placeholder="Matric number or name"
+                    autoComplete="off"
+                  />
+                </Field>
+                {matches.length && !pick ? (
+                  <ul className="list" aria-label="Matching students">
+                    {matches.map((s) => (
+                      <li key={s.studentId}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-block"
+                          onClick={() => {
+                            setPick(s);
+                            setSearch(`${s.matricNumber} ${s.fullName}`);
+                          }}
+                        >
+                          {s.matricNumber} · {s.fullName}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {pick ? (
+                  <>
+                    <Field
+                      id="reason"
+                      label={`Reason for marking ${pick.fullName}`}
+                    >
+                      <input
+                        id="reason"
+                        required
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="e.g. phone battery dead"
+                      />
+                    </Field>
+                    <button
+                      className="btn btn-primary"
+                      disabled={marking || !reason.trim()}
+                    >
+                      {marking ? "Saving…" : "Mark present"}
+                    </button>
+                  </>
+                ) : null}
+              </form>
+            </details>
           ) : null}
 
           <section className="card" aria-labelledby="roster-h">
-            <h2 id="roster-h">Roster</h2>
-            {roster && roster.records.length === 0 ? <p className="muted">Nobody has scanned yet.</p> : null}
+            <h2 id="roster-h">
+              Who is here{" "}
+              <span className="count-label">
+                {roster ? roster.records.length : "—"}
+              </span>
+            </h2>
+            {roster && roster.records.length === 0 ? (
+              <p className="muted">
+                Nobody has scanned yet. Names appear here within a second or two
+                of each scan.
+              </p>
+            ) : null}
             <ul className="list scroll">
               {((roster && roster.records) || []).map((r) => (
                 <li key={r.recordId}>
@@ -296,18 +449,24 @@ function Live() {
                       <strong>{r.matricNumber}</strong> {r.fullName}
                     </span>
                     <span className="row">
-                      {r.anomalies && r.anomalies.length ? <span className="badge badge-flag">Flagged</span> : null}
+                      {r.anomalies && r.anomalies.length ? (
+                        <span className="badge badge-flag">Flagged</span>
+                      ) : null}
                       <StatusBadge status={r.status} />
                     </span>
                   </div>
                   <div className="small muted">
                     {fmtTime(r.scanTime)}
-                    {isRelay && r.hopDepth != null ? ` · hop ${r.hopDepth}` : ''}
-                    {r.markedByUsername ? ` · by ${r.markedByUsername}: ${r.manualReason || ''}` : ''}
+                    {isRelay && r.hopDepth != null
+                      ? ` · hop ${r.hopDepth}`
+                      : ""}
+                    {r.markedByUsername
+                      ? ` · by ${r.markedByUsername}: ${r.manualReason || ""}`
+                      : ""}
                   </div>
                   {r.anomalies && r.anomalies.length ? (
-                    <div className="small" style={{ color: 'var(--bad)' }}>
-                      {r.anomalies.map((a) => a.detail || a.type).join('; ')}
+                    <div className="small" style={{ color: "var(--bad)" }}>
+                      {r.anomalies.map((a) => a.detail || a.type).join("; ")}
                     </div>
                   ) : null}
                 </li>
@@ -318,7 +477,9 @@ function Live() {
           {isRelay ? (
             <section className="card" aria-labelledby="tree-h">
               <h2 id="tree-h">How the code spread</h2>
-              {tree && tree.roots.length === 0 ? <p className="muted">No one has scanned yet.</p> : null}
+              {tree && tree.roots.length === 0 ? (
+                <p className="muted">No one has scanned yet.</p>
+              ) : null}
               {tree ? (
                 <>
                   <p className="muted small">

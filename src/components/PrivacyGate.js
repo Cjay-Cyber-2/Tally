@@ -30,7 +30,12 @@ export default function PrivacyGate({ children }) {
   if (state === 'ok') return children;
   return (
     <section className="card" aria-labelledby="priv-h">
-      <h1 id="priv-h">How Tally uses your location</h1>
+      <h1 id="priv-h">
+        How Tally uses your location<span className="brand-period">.</span>
+      </h1>
+      <p className="muted">
+        Read this once before your first scan. It is the whole of it.
+      </p>
       <ul className="plain-list">
         <li>Your location is read only at the moment you scan an attendance code. It is not tracked continuously.</li>
         <li>It is used to confirm you are in the venue. It supports the attendance check but cannot prove presence on its own.</li>

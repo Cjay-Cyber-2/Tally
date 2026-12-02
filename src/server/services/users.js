@@ -16,6 +16,9 @@ async function getDummyHash() {
 /** Public projection of a user row (never includes the password hash). */
 function publicUser(row) {
   const u = { userId: row.user_id, username: row.username, email: row.email, role: row.role };
+  // The question itself is never sent here — only whether one exists, so the
+  // workspace can prompt an account that cannot yet recover itself.
+  if ('security_question' in row) u.recoveryConfigured = Boolean(row.security_question);
   if (row.student_id) {
     u.studentId = row.student_id;
     u.matricNumber = row.matric_number;
@@ -25,16 +28,33 @@ function publicUser(row) {
   return u;
 }
 
-async function createUser({ username, email, password, role, matricNumber, fullName, department }) {
+async function createUser({
+  username,
+  email,
+  password,
+  role,
+  matricNumber,
+  fullName,
+  department,
+  securityQuestion = null,
+  securityAnswer = null,
+}) {
   const passwordHash = await bcrypt.hash(password, config.BCRYPT_COST);
+  // Set at registration so the account can be recovered from the very first
+  // day. Accounts created before recovery existed carry NULL here and are
+  // prompted to choose a question the next time they sign in.
+  const answerHash = securityAnswer
+    ? await require('./recovery').hashAnswer(securityAnswer)
+    : null;
   return db.withTransaction(async (client) => {
     let user;
     try {
       const { rows } = await client.query(
-        `INSERT INTO users (username, email, password_hash, role)
-         VALUES ($1, lower($2), $3, $4)
+        `INSERT INTO users (username, email, password_hash, role,
+                            security_question, security_answer_hash, recovery_set_at)
+         VALUES ($1, lower($2), $3, $4, $5, $6, CASE WHEN $6::text IS NULL THEN NULL ELSE now() END)
          RETURNING user_id, username, email, role`,
-        [username, email, passwordHash, role],
+        [username, email, passwordHash, role, securityQuestion, answerHash],
       );
       user = rows[0];
       if (role === 'student') {
@@ -109,7 +129,7 @@ async function authenticate({ email, password, presentedDeviceToken }) {
 
 async function getUserById(userId) {
   const { rows } = await db.query(
-    `SELECT u.user_id, u.username, u.email, u.role,
+    `SELECT u.user_id, u.username, u.email, u.role, u.security_question,
             s.student_id, s.matric_number, s.full_name, s.department
        FROM users u LEFT JOIN students s ON s.user_id = u.user_id
       WHERE u.user_id = $1`,
