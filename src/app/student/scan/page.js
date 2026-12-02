@@ -4,10 +4,22 @@ import Link from "next/link";
 import { api, qs } from "@/lib/api";
 import {
   getPosition,
+  requestLocationAccess,
   sleep,
   CLUSTER_RESAMPLE_GAP_MS,
   secureMessage,
 } from "@/lib/geo";
+import { readPendingScan, clearPendingScan, savePendingScan } from "@/lib/claim";
+
+// Failures worth retrying with the same held scan: the code itself was fine.
+const RETRYABLE = new Set([
+  "DENIED",
+  "TIMEOUT",
+  "UNAVAILABLE",
+  "INSECURE",
+  "NETWORK",
+  "ACCURACY_INSUFFICIENT",
+]);
 import { STUDENT } from "@/lib/format";
 import Shell from "@/components/Shell";
 import PrivacyGate from "@/components/PrivacyGate";
@@ -156,6 +168,8 @@ function ScanFlow() {
   const handledRef = useRef(false);
   const mountedRef = useRef(true);
   const [insecure, setInsecure] = useState(false);
+  const [held, setHeld] = useState(null);
+  const heldRunRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -185,51 +199,100 @@ function ScanFlow() {
     }
   }, []);
 
+  /**
+   * Read location twice, a few seconds apart, and submit. `code` is either
+   * { token } for a code read by the in-app scanner or { claim } for a scan
+   * held from a phone-camera link.
+   */
+  const checkIn = useCallback(async (code) => {
+    setPhase("checking");
+    let res;
+    try {
+      setStatus("Reading your location… allow it if your phone asks");
+      const r1 = await getPosition();
+      if (!mountedRef.current) return;
+      setStatus("Hold still for a moment…");
+      await sleep(CLUSTER_RESAMPLE_GAP_MS);
+      const r2 = await getPosition();
+      if (!mountedRef.current) return;
+      setStatus("Confirming with the server…");
+      res = await api("/attendance/scan", {
+        method: "POST",
+        body: {
+          ...code,
+          latitude: r1.latitude,
+          longitude: r1.longitude,
+          accuracy: r1.accuracy,
+          positionTime: r1.timestamp,
+          secondReading: {
+            latitude: r2.latitude,
+            longitude: r2.longitude,
+            accuracy: r2.accuracy,
+          },
+        },
+      });
+    } catch (e) {
+      if (!mountedRef.current) return;
+      // Keep a held scan only when trying again could still succeed.
+      if (code.claim && !RETRYABLE.has(e.code)) {
+        clearPendingScan();
+        setHeld(null);
+      }
+      setResult({ ok: false, message: e.message, retryHeld: Boolean(code.claim) && RETRYABLE.has(e.code) });
+      setPhase("done");
+      return;
+    }
+    if (!mountedRef.current) return;
+    if (code.claim) {
+      clearPendingScan();
+      setHeld(null);
+    }
+    setResult({
+      ok: true,
+      message: "Your attendance for this class is saved. You can put your phone away.",
+      scanMode: res.scanMode,
+      record: res.record,
+    });
+    setPhase("done");
+  }, []);
+
+  // A scan opened from the phone camera (and held through sign-in) finishes here.
+  useEffect(() => {
+    if (heldRunRef.current) return; // once, even under StrictMode's double effects
+    const pending = readPendingScan();
+    if (!pending) return;
+    heldRunRef.current = true;
+    setHeld(pending);
+    handledRef.current = true;
+    checkIn({ claim: pending.ticket });
+  }, [checkIn]);
+
   const onDecoded = useCallback(
     async (text) => {
       if (handledRef.current) return;
       handledRef.current = true;
       await stopCamera();
       if (!mountedRef.current) return;
+      // Codes live only seconds, and reading location takes longer than
+      // that. So hold the code with the server first (instantly), then take
+      // the location readings and submit against the held claim.
       setPhase("checking");
+      setStatus("Got the code…");
+      let held;
       try {
-        setStatus("Checking… reading your location");
-        const r1 = await getPosition();
-        if (!mountedRef.current) return;
-        setStatus("Checking… hold still for a moment");
-        await sleep(CLUSTER_RESAMPLE_GAP_MS);
-        const r2 = await getPosition();
-        if (!mountedRef.current) return;
-        setStatus("Checking… confirming with the server");
-        const res = await api("/attendance/scan", {
-          method: "POST",
-          body: {
-            token: text,
-            latitude: r1.latitude,
-            longitude: r1.longitude,
-            accuracy: r1.accuracy,
-            positionTime: r1.timestamp,
-            secondReading: {
-              latitude: r2.latitude,
-              longitude: r2.longitude,
-              accuracy: r2.accuracy,
-            },
-          },
-        });
-        if (!mountedRef.current) return;
-        setResult({
-          ok: true,
-          message: "Your attendance for this class is saved. You can put your phone away.",
-          scanMode: res.scanMode,
-          record: res.record,
-        });
+        held = await api("/attendance/claim", { method: "POST", body: { token: text } });
       } catch (e) {
         if (!mountedRef.current) return;
         setResult({ ok: false, message: e.message });
+        setPhase("done");
+        return;
       }
-      setPhase("done");
+      if (!mountedRef.current) return;
+      savePendingScan(held);
+      setHeld(held);
+      await checkIn({ claim: held.ticket });
     },
-    [stopCamera],
+    [stopCamera, checkIn],
   );
 
   async function start() {
@@ -240,10 +303,20 @@ function ScanFlow() {
       return;
     }
     setPhase("starting");
+    // Location first, on its own: iPhones refuse a location request made while
+    // the camera prompt is showing.
+    setStatus("Checking location access… choose Allow if your phone asks");
+    try {
+      await requestLocationAccess();
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setResult({ ok: false, message: e.message });
+      setPhase("done");
+      return;
+    }
+    if (!mountedRef.current) return;
     setStatus("Starting camera…");
     try {
-      // Ask for location permission up front so the prompt does not interrupt the scan.
-      getPosition().catch(() => {});
       const { Html5Qrcode } = await import("html5-qrcode");
       if (!mountedRef.current) return;
       const scanner = new Html5Qrcode("reader", { verbose: false });
@@ -264,17 +337,23 @@ function ScanFlow() {
     } catch (e) {
       await stopCamera();
       if (!mountedRef.current) return;
-      const msg =
-        e && e.code === "DENIED"
-          ? e.message
-          : "The camera could not be started. Allow camera access for this site in your browser settings, then try again.";
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent || "");
+      const msg = ios
+        ? "The camera could not be started. On your iPhone open Settings, find your browser (Chrome or Safari), switch Camera on, then reload this page. You can also just scan the code with your iPhone's own Camera app."
+        : "The camera could not be started. Allow camera access for this site (tap the icon left of the web address), then try again. You can also scan the code with your phone's own camera app.";
       setResult({ ok: false, message: msg });
       setPhase("done");
     }
   }
 
   function retry() {
+    const pending = result && result.retryHeld ? readPendingScan() : null;
     setResult(null);
+    if (pending) {
+      checkIn({ claim: pending.ticket });
+      return;
+    }
+    setHeld(null);
     setPhase("idle");
     handledRef.current = false;
   }
@@ -311,7 +390,8 @@ function ScanFlow() {
           <p className="muted">
             Point your camera at the code on your lecturer&rsquo;s screen. It
             changes every few seconds, so scan the one showing right now —
-            an old photo of it will not work.
+            an old photo of it will not work. Your phone&rsquo;s own camera app
+            works too: tap the link it shows.
           </p>
           <button
             type="button"
@@ -360,7 +440,11 @@ function ScanFlow() {
 
       {phase === "checking" ? (
         <div className="card" role="status" aria-live="polite">
-          <h2>Checking…</h2>
+          <h2>
+            {held && held.courseCode
+              ? `Checking you in to ${held.courseCode}…`
+              : "Checking you in…"}
+          </h2>
           <p>{status}</p>
           <p className="muted small">
             This takes a few seconds. Please keep this page open.
@@ -386,7 +470,7 @@ function ScanFlow() {
           <div className="row">
             {!result.ok ? (
               <button type="button" className="btn btn-primary" onClick={retry}>
-                Try again
+                {result.retryHeld ? "Try again" : "Scan again"}
               </button>
             ) : null}
             <Link href="/student" className="btn btn-ghost">

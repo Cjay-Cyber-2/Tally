@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const { ApiError } = require('./lib/errors');
 const logger = require('./lib/logger');
 const db = require('./db/pool');
+const claims = require('./services/claims');
 
 function securityHeaders(_req, res, next) {
   res.set({
@@ -66,6 +67,23 @@ function createApp() {
   app.use(securityHeaders);
   app.use(cookieParser());
   app.use('/api', createApi());
+
+  // A QR code is a link to /s/<token>. Claim it here, on the very first
+  // request, so the few seconds a code lives are not spent loading the page.
+  // The claim travels in the URL fragment (never sent to a server or logged)
+  // and the page stores it for the scan page. On any failure the page renders
+  // normally, claims again itself and explains what went wrong.
+  app.get('/s/:token', async (req, res, next) => {
+    if (req.query.held !== undefined) return next();
+    try {
+      const c = await claims.claim({ token: req.params.token });
+      const hold = encodeURIComponent(JSON.stringify(c));
+      res.set('Cache-Control', 'no-store');
+      return res.redirect(303, `/s/${encodeURIComponent(req.params.token)}?held=1#${hold}`);
+    } catch {
+      return next();
+    }
+  });
   return app;
 }
 

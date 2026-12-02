@@ -5,7 +5,7 @@ const db = require('../db/pool');
 const { fail } = require('../lib/errors');
 const { isValidLat, isValidLng } = require('../lib/geo');
 const { loadCourseForStaff, loadSessionForStaff } = require('./access');
-const { currentToken, renderQr } = require('./tokens');
+const { currentToken, renderQr, scanUrl } = require('./tokens');
 const { runClusterEvaluation } = require('./cluster');
 
 function posInt(v, fallback) {
@@ -23,6 +23,10 @@ function parseSessionInput(b) {
   if (!isValidLat(b.latitude) || !isValidLng(b.longitude)) fail('INVALID_VENUE');
   const scanMode = b.scanMode === undefined ? 'direct' : b.scanMode;
   if (scanMode !== 'direct' && scanMode !== 'relay') fail('INVALID_INPUT');
+  // Steady (printable) codes are a Direct Mode option; relay always rotates.
+  const qrMode = b.qrMode === undefined || b.qrMode === null ? 'rotating' : b.qrMode;
+  if (qrMode !== 'rotating' && qrMode !== 'steady') fail('INVALID_INPUT');
+  if (qrMode === 'steady' && scanMode !== 'direct') fail('INVALID_INPUT', 'A steady code is only available when students scan from a screen.');
 
   const out = {
     courseId,
@@ -31,6 +35,7 @@ function parseSessionInput(b) {
     radiusM: posInt(b.radiusM, config.DEFAULT_SESSION_RADIUS_M),
     maxAccuracyM: posInt(b.maxAccuracyM, config.DEFAULT_MAX_ACCURACY_M),
     scanMode,
+    qrMode,
     relay: null,
   };
 
@@ -41,7 +46,8 @@ function parseSessionInput(b) {
       maxFanout: posInt(rc.maxFanout, config.DEFAULT_RELAY_MAX_FANOUT),
       peerDistanceM: posInt(rc.peerDistanceM, config.DEFAULT_RELAY_PEER_DISTANCE_M),
       relayRadiusM: posInt(rc.relayRadiusM, Math.min(config.DEFAULT_RELAY_RADIUS_M, out.radiusM)),
-      grantTtlS: posInt(rc.grantTtlS, config.DEFAULT_RELAY_GRANT_TTL_S),
+      // Fixed: every relay code lives exactly DEFAULT_RELAY_GRANT_TTL_S (5 s).
+      grantTtlS: config.DEFAULT_RELAY_GRANT_TTL_S,
       issuerMoveLimitM: posInt(rc.issuerMoveLimitM, config.DEFAULT_ISSUER_MOVE_LIMIT_M),
     };
     if (out.relay.relayRadiusM > out.radiusM) fail('INVALID_VENUE', 'The relay radius must not exceed the session radius.');
@@ -64,6 +70,7 @@ function publicSession(s) {
     radiusM: s.radius_m,
     maxAccuracyM: s.max_accuracy_m,
     scanMode: s.scan_mode,
+    qrMode: s.qr_mode || 'rotating',
     relayConfig:
       s.scan_mode === 'relay'
         ? {
@@ -98,13 +105,13 @@ async function createSession(auth, body) {
       `INSERT INTO attendance_sessions
          (course_id, lecturer_id, latitude, longitude, radius_m, max_accuracy_m, scan_mode,
           relay_max_depth, relay_max_fanout, relay_peer_distance_m, relay_radius_m,
-          relay_grant_ttl_s, issuer_move_limit_m)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+          relay_grant_ttl_s, issuer_move_limit_m, qr_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
        RETURNING *`,
       [
         course.course_id, auth.userId, input.latitude, input.longitude, input.radiusM, input.maxAccuracyM,
         input.scanMode, r.maxDepth ?? null, r.maxFanout ?? null, r.peerDistanceM ?? null,
-        r.relayRadiusM ?? null, r.grantTtlS ?? null, r.issuerMoveLimitM ?? null,
+        r.relayRadiusM ?? null, r.grantTtlS ?? null, r.issuerMoveLimitM ?? null, input.qrMode,
       ],
     );
     const session = { ...rows[0], course_code: course.course_code, course_title: course.course_title };
@@ -117,17 +124,22 @@ async function getSession(auth, sessionId) {
 }
 
 /** GET /api/sessions/:id/token — polled by the lecturer display. */
-async function getCurrentToken(auth, sessionId, { withImage = true } = {}) {
+async function getCurrentToken(auth, sessionId, { withImage = true, origin = null } = {}) {
   const session = await loadSessionForStaff(db, sessionId, auth);
   if (session.closed_at !== null) fail('SESSION_CLOSED');
   const t = await currentToken(db, session);
+  // With an origin the code is a web address any phone camera can open.
+  const qrPayload = origin ? scanUrl(origin, t.token) : t.qrPayload;
   const out = {
-    qrPayload: t.qrPayload,
+    qrPayload,
     expiresAt: t.expiresAt,
     nextRotationAt: t.nextRotationAt,
-    rotationSeconds: config.TOKEN_ROTATION_SECONDS,
+    steady: session.qr_mode === 'steady',
+    // Relative, so the display can switch codes on time whatever its clock says.
+    msUntilRotation: t.nextRotationAt ? Math.max(0, t.nextRotationAt.getTime() - Date.now()) : null,
+    rotationSeconds: session.qr_mode === 'steady' ? null : config.TOKEN_ROTATION_SECONDS,
   };
-  if (withImage) out.qrDataUrl = await renderQr(t.qrPayload);
+  if (withImage) out.qrDataUrl = await renderQr(qrPayload);
   return out;
 }
 

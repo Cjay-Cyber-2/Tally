@@ -6,6 +6,7 @@ import { fmtDateTime, STUDENT } from "@/lib/format";
 import Shell from "@/components/Shell";
 import PrivacyGate from "@/components/PrivacyGate";
 import InstallApp from "@/components/InstallApp";
+import LocationCheck from "@/components/LocationCheck";
 import { Alert, StatusBadge } from "@/components/ui";
 import Icon from "@/components/Icon";
 
@@ -88,6 +89,7 @@ export default function StudentHome() {
               </p>
             </div>
           </div>
+          <LocationCheck />
           <section className="student-hero">
             <div>
               <div className="eyebrow">In class right now?</div>

@@ -37,14 +37,17 @@ describe('Relay Mode — grant issuance', () => {
     await directIn(lecturer, session, students[0], h.at(2, 0));
     const g = await grant(students[0], session.sessionId, h.at(2, 1));
     expect(g.status).toBe(200);
-    expect(g.body.relayPayload).toMatch(/^TALLY1:[0-9a-f]{64}$/);
+    expect(g.body.relayPayload).toMatch(/^https?:\/\/[^/]+\/s\/[0-9a-f]{64}$/);
     expect(g.body.usesRemaining).toBe(2);
-    expect(new Date(g.body.expiresAt).getTime()).toBeGreaterThan(Date.now() + 15000);
+    // Relay codes live exactly 5 seconds.
+    expect(g.body.ttlSeconds).toBe(5);
+    expect(new Date(g.body.expiresAt).getTime()).toBeGreaterThan(Date.now() + 3000);
+    expect(new Date(g.body.expiresAt).getTime()).toBeLessThanOrEqual(Date.now() + 5500);
 
     // Stored hashed, single use, receiver depth 1.
     const { rows } = await h.db.query('SELECT * FROM relay_grants WHERE session_id = $1', [session.sessionId]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ relay_token_hash: sha256(g.body.relayPayload.slice(7)), uses_remaining: 1, hop_depth: 1, issuer_student_id: students[0].studentId });
+    expect(rows[0]).toMatchObject({ relay_token_hash: sha256(g.body.relayPayload.slice(-64)), uses_remaining: 1, hop_depth: 1, issuer_student_id: students[0].studentId });
   });
 
   test('a manually marked student (no accepted position) cannot issue grants', async () => {
@@ -145,7 +148,7 @@ describe('Relay Mode — using a grant', () => {
     const { lecturer, students, session } = await h.classroom(2, RELAY);
     await directIn(lecturer, session, students[0], h.at());
     const g = await grant(students[0], session.sessionId, h.at());
-    // Simulate the 20 s lifetime elapsing.
+    // Simulate the 5 s lifetime elapsing.
     await h.db.query(`UPDATE relay_grants SET issued_at = now() - interval '21 seconds', expires_at = now() - interval '1 second' WHERE session_id = $1`, [session.sessionId]);
     const res = await h.scan(students[1], g.body.relayPayload, h.at(0, 2));
     expect(res.status).toBe(400);
@@ -244,3 +247,59 @@ describe('Relay Mode — using a grant', () => {
     expect(nodeB.separationM).toBeCloseTo(5, 0);
   });
 });
+
+describe('Relay codes opened from a phone camera', () => {
+  const claim = (payload) => h.request(h.app).post('/api/attendance/claim').send({ token: payload });
+
+  test('a relay code is claimed, held past its lifetime and accepted at the peer', async () => {
+    const { lecturer, students, session } = await h.classroom(2, RELAY);
+    await directIn(lecturer, session, students[0], h.at(0, 0));
+    const g = await grant(students[0], session.sessionId, h.at(0, 0));
+    const c = await claim(g.body.relayPayload);
+    expect(c.status).toBe(200);
+    expect(c.body.kind).toBe('relay');
+    // The receiver signs in meanwhile; the 5-second relay code lapses after the claim.
+    await new Promise((r) => setTimeout(r, 50));
+    await h.db.query('UPDATE relay_grants SET expires_at = now() WHERE session_id = $1', [session.sessionId]);
+    expect((await h.scan(students[1], g.body.relayPayload, h.at(0, 3))).body.error).toBe('GRANT_EXPIRED');
+    const res = await h.scan(students[1], undefined, h.at(0, 3), { claim: c.body.ticket });
+    expect(res.status).toBe(200);
+    expect(res.body.record.hopDepth).toBe(1);
+  });
+
+  test('a held relay code is still single use and still needs the receiver beside the issuer', async () => {
+    const { lecturer, students, session } = await h.classroom(3, RELAY);
+    await directIn(lecturer, session, students[0], h.at(0, 0));
+    const g = await grant(students[0], session.sessionId, h.at(0, 0));
+    const c = await claim(g.body.relayPayload);
+    expect((await h.scan(students[1], undefined, h.at(0, 25), { claim: c.body.ticket })).body.error).toBe('PEER_DISTANCE_EXCEEDED');
+    expect((await h.scan(students[1], undefined, h.at(0, 3), { claim: c.body.ticket })).status).toBe(200);
+    expect((await h.scan(students[2], undefined, h.at(0, -3), { claim: c.body.ticket })).body.error).toBe('GRANT_CONSUMED');
+    expect((await claim(g.body.relayPayload)).body.error).toBe('GRANT_CONSUMED');
+  });
+});
+
+describe('Relay code lifetime', () => {
+  test('relay codes live exactly 5 seconds, whatever the session asks for', async () => {
+    const { lecturer, students, session } = await h.classroom(1, { ...RELAY, relayConfig: { grantTtlS: 60 } });
+    expect(session.relayConfig.grantTtlS).toBe(5);
+    await directIn(lecturer, session, students[0], h.at());
+    const g = await grant(students[0], session.sessionId, h.at());
+    const { rows } = await h.db.query('SELECT extract(epoch FROM expires_at - issued_at)::float AS life FROM relay_grants WHERE session_id = $1', [session.sessionId]);
+    expect(rows[0].life).toBeCloseTo(5, 0);
+    expect(g.body.ttlSeconds).toBe(5);
+  });
+
+  test('a relay code that lapsed unused does not use up one of the shares', async () => {
+    const { lecturer, students, session } = await h.classroom(1, RELAY);
+    await directIn(lecturer, session, students[0], h.at());
+    for (let i = 0; i < 3; i += 1) expect((await grant(students[0], session.sessionId, h.at())).status).toBe(200);
+    expect((await grant(students[0], session.sessionId, h.at())).body.error).toBe('RELAY_FANOUT_EXCEEDED');
+    // All three lapse without being scanned.
+    await h.db.query(`UPDATE relay_grants SET expires_at = now() - interval '1 second' WHERE session_id = $1`, [session.sessionId]);
+    const again = await grant(students[0], session.sessionId, h.at());
+    expect(again.status).toBe(200);
+    expect(again.body.usesRemaining).toBe(2);
+  });
+});
+

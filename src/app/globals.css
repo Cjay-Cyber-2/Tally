@@ -3493,3 +3493,31 @@ table.rt tbody tr:hover {
     background: #fff;
   }
 }
+
+/* ---------- Location check (student home) ---------- */
+.location-check {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.4rem;
+  border: 1.5px solid var(--text);
+  box-shadow: var(--shadow-lift);
+}
+.location-check h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.location-check p {
+  margin: 0;
+}
+.location-check-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--lime);
+  border: 1.5px solid var(--text);
+  color: var(--text);
+}

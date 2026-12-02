@@ -14,7 +14,6 @@ const RELAY_DEFAULTS = {
   maxFanout: 3,
   peerDistanceM: 15,
   relayRadiusM: 30,
-  grantTtlS: 5,
   issuerMoveLimitM: 10,
 };
 
@@ -43,10 +42,6 @@ const RELAY_LABELS = {
     "Shared code distance (m)",
     "Students joining through a classmate must still be within this distance from you. Cannot exceed the room size above.",
   ],
-  grantTtlS: [
-    "Shared code timer (seconds)",
-    "How long a shared code stays active before expiring (5–10 seconds works best).",
-  ],
   issuerMoveLimitM: [
     "Move limit after check-in (m)",
     "How far a student can walk away after checking in and still share the code.",
@@ -63,6 +58,7 @@ function NewSession() {
   const [radius, setRadius] = useState("50");
   const [maxAcc, setMaxAcc] = useState("50");
   const [mode, setMode] = useState("direct");
+  const [qrMode, setQrMode] = useState("rotating");
   const [relay, setRelay] = useState(() =>
     Object.fromEntries(
       Object.entries(RELAY_DEFAULTS).map(([k, v]) => [k, String(v)]),
@@ -144,7 +140,14 @@ function NewSession() {
       return setError(
         "Room distance and GPS accuracy limit must be greater than zero.",
       );
-    const body = { latitude, longitude, radiusM, maxAccuracyM, scanMode: mode };
+    const body = {
+      latitude,
+      longitude,
+      radiusM,
+      maxAccuracyM,
+      scanMode: mode,
+      qrMode: mode === "direct" ? qrMode : "rotating",
+    };
     if (mode === "relay") {
       const rc = {};
       for (const k of Object.keys(RELAY_DEFAULTS)) {
@@ -345,9 +348,9 @@ function NewSession() {
             />
             <span>
               <strong>Scan from a screen</strong>
-              Display one rotating code on a projector, monitor, or your phone.
-              Every student scans it directly. Best for smaller rooms or rooms
-              with a projector.
+              Display one code on a projector, monitor, or your phone — or
+              print it. Every student scans it directly, with the Tally scanner
+              or their phone&rsquo;s own camera.
             </span>
           </label>
           <label className="check">
@@ -361,11 +364,50 @@ function NewSession() {
             <span>
               <strong>Pass phone to phone</strong>
               Show the code to students closest to you; once checked in, their
-              phones share a quick code with classmates behind them. Best for
-              large halls using only your phone.
+              phones share a quick code with classmates behind them. Each
+              shared code lasts 5 seconds. Best for large halls using only
+              your phone.
             </span>
           </label>
         </fieldset>
+
+        {mode === "direct" ? (
+          <fieldset className="card">
+            <legend style={{ fontWeight: 700, padding: "0 .35rem" }}>
+              The code itself
+            </legend>
+            <label className="check">
+              <input
+                type="radio"
+                name="qrMode"
+                value="rotating"
+                checked={qrMode === "rotating"}
+                onChange={() => setQrMode("rotating")}
+              />
+              <span>
+                <strong>Changes every 5 seconds</strong>
+                Each code works for 5 seconds, then a new one replaces it. A
+                photo sent to someone outside the room is useless almost at
+                once. Best when the code is on a screen.
+              </span>
+            </label>
+            <label className="check">
+              <input
+                type="radio"
+                name="qrMode"
+                value="steady"
+                checked={qrMode === "steady"}
+                onChange={() => setQrMode("steady")}
+              />
+              <span>
+                <strong>Stays the same (for printing)</strong>
+                One fixed code that works until you close the session, so you
+                can print it or pin it up. Students must still be inside the
+                room to be counted.
+              </span>
+            </label>
+          </fieldset>
+        ) : null}
 
         {mode === "relay" ? (
           <section className="card" aria-labelledby="relay-h">

@@ -3,6 +3,7 @@ const express = require('express');
 const v = require('../lib/validate');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const sessions = require('../services/sessions');
+const { publicOrigin } = require('../lib/origin');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('lecturer', 'admin'));
@@ -24,7 +25,7 @@ router.get('/:id', async (req, res) => {
 router.get('/:id/token', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const withImage = req.query.image !== '0';
-  res.json(await sessions.getCurrentToken(req.auth, v.idParam(req), { withImage }));
+  res.json(await sessions.getCurrentToken(req.auth, v.idParam(req), { withImage, origin: publicOrigin(req) }));
 });
 
 router.get('/:id/roster', async (req, res) => {

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, getDeviceToken, setDeviceToken } from "@/lib/api";
+import { readPendingScan, safeNext } from "@/lib/claim";
 import { homeFor } from "@/lib/format";
 import { Alert, Field, PasswordInput } from "@/components/ui";
 import AuthLayout from "@/components/AuthLayout";
@@ -15,10 +16,19 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [unbound, setUnbound] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [next, setNext] = useState(null);
+  const [heldScan, setHeldScan] = useState(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("registered") === "1") {
+    setNext(safeNext(params.get("next")));
+    const held = readPendingScan();
+    if (held) {
+      setHeldScan(held);
+      setNotice(
+        `Your scan${held.courseCode ? ` for ${held.courseCode}` : ""} is being held for a few minutes. Sign in and your check-in carries on automatically.`,
+      );
+    } else if (params.get("registered") === "1") {
       setNotice(
         "Your account is ready. Sign in on the phone you will bring to class — that is the one your account gets tied to.",
       );
@@ -38,7 +48,10 @@ export default function LoginPage() {
       if (dt) body.deviceToken = dt;
       const d = await api("/auth/login", { method: "POST", body });
       if (d.deviceToken) setDeviceToken(d.deviceToken);
-      router.replace(homeFor(d.user.role));
+      // A held scan always resumes on the scan page; otherwise honour ?next=.
+      const dest =
+        d.user.role === "student" && readPendingScan() ? "/student/scan" : next;
+      router.replace(dest || homeFor(d.user.role));
     } catch (err) {
       if (err.code === "DEVICE_NOT_BOUND") setUnbound(true);
       else setError(err.message);
@@ -57,7 +70,15 @@ export default function LoginPage() {
       </div>
       <form className="card card-hero" onSubmit={submit}>
         <Alert kind="ok">{notice}</Alert>
-        {unbound ? (
+        {unbound && heldScan ? (
+          <Alert kind="error">
+            <strong>This browser is not the one your account uses.</strong>{" "}
+            Your phone camera opened the code in a different browser from the
+            one you signed in to Tally with. Open Tally in that browser and use{" "}
+            <em>Scan a code</em>, or make it your phone&rsquo;s default browser
+            so the camera opens codes there.
+          </Alert>
+        ) : unbound ? (
           <Alert kind="error">
             <strong>This account is signed in on a different phone.</strong> A
             student account works on one handset at a time, so that one person

@@ -27,15 +27,22 @@ const { fail } = require('../lib/errors');
 const { sha256, digestEquals } = require('../lib/crypto');
 const { haversine } = require('../lib/geo');
 const { parsePayload } = require('./tokens');
+const { openTicket } = require('./claims');
 const { parsePosition, parseSecondReading } = require('./position');
 const { insertAnomaly } = require('./cluster');
 
 function validateScanInput(body, nowMs = Date.now()) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('INVALID_INPUT');
-  if (typeof body.token !== 'string' || body.token.length === 0 || body.token.length > 512) fail('INVALID_INPUT');
+  // Either a code read just now (token) or one held through sign-in (claim).
+  const hasClaim = body.claim !== undefined && body.claim !== null;
+  if (hasClaim) {
+    if (typeof body.claim !== 'string' || body.claim.length === 0 || body.claim.length > 512) fail('INVALID_INPUT');
+  } else if (typeof body.token !== 'string' || body.token.length === 0 || body.token.length > 512) {
+    fail('INVALID_INPUT');
+  }
   const position = parsePosition(body, { nowMs });
   const second = parseSecondReading(body.secondReading);
-  return { rawToken: body.token, position, second };
+  return { rawToken: hasClaim ? null : body.token, claim: hasClaim ? body.claim : null, position, second };
 }
 
 function publicRecord(r) {
@@ -65,8 +72,18 @@ async function assertLiveBinding(client, auth) {
 async function submitScan(auth, body) {
   const nowMs = Date.now();
   // ---- Check 3: input sanity (no database access) ----
-  const { rawToken, position, second } = validateScanInput(body, nowMs);
-  const token = parsePayload(rawToken);
+  const { rawToken, claim, position, second } = validateScanInput(body, nowMs);
+  // A claim ticket carries the token and the moment it was scanned; token
+  // lifetime (checks 5 and R2) is judged at that moment, everything else now.
+  let judgedAt = null; // null = the database's now()
+  let token;
+  if (claim) {
+    const opened = openTicket(claim, nowMs);
+    token = parsePayload(opened.token);
+    judgedAt = opened.claimedAt;
+  } else {
+    token = parsePayload(rawToken);
+  }
   if (!token) fail('TOKEN_NOT_FOUND');
   const digest = sha256(token);
 
@@ -75,9 +92,9 @@ async function submitScan(auth, body) {
 
     // ---- Check 4: token exists (session QR token or relay grant) ----
     const qr = await client.query(
-      `SELECT session_id, (expires_at <= now() OR revoked_at IS NOT NULL) AS dead
+      `SELECT session_id, (expires_at <= COALESCE($2::timestamptz, now()) OR revoked_at IS NOT NULL) AS dead
          FROM qr_tokens WHERE token_hash = $1`,
-      [digest],
+      [digest, judgedAt],
     );
     let grant = null;
     let sessionId;
@@ -88,9 +105,9 @@ async function submitScan(auth, body) {
     } else {
       const g = await client.query(
         `SELECT relay_token_hash, session_id, issuer_student_id, hop_depth,
-                (expires_at > now()) AS live
+                (expires_at > COALESCE($2::timestamptz, now())) AS live
            FROM relay_grants WHERE relay_token_hash = $1`,
-        [digest],
+        [digest, judgedAt],
       );
       if (!g.rows[0]) fail('TOKEN_NOT_FOUND');
       grant = g.rows[0];

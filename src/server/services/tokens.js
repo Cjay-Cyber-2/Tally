@@ -39,6 +39,17 @@ function deriveToken(session, slot) {
 
 /** Issue (idempotently) and return the current token for an open session. */
 async function currentToken(db, session, nowMs = Date.now()) {
+  if (session.qr_mode === 'steady') {
+    // One fixed code for the whole session (printable); closing revokes it.
+    const token = deriveToken(session, 'steady');
+    await db.query(
+      `INSERT INTO qr_tokens (token_hash, session_id, issued_at, expires_at)
+       VALUES ($1, $2, $3, 'infinity')
+       ON CONFLICT (token_hash) DO NOTHING`,
+      [sha256(token), session.session_id, new Date(session.started_at)],
+    );
+    return { token, qrPayload: QR_PREFIX + token, issuedAt: new Date(session.started_at), expiresAt: null, nextRotationAt: null };
+  }
   const slot = slotFor(nowMs);
   const token = deriveToken(session, slot);
   const issuedAt = new Date(slot * config.TOKEN_ROTATION_SECONDS * 1000);
@@ -53,10 +64,28 @@ async function currentToken(db, session, nowMs = Date.now()) {
   return { token, qrPayload: QR_PREFIX + token, issuedAt, expiresAt, nextRotationAt };
 }
 
-/** Strip the QR prefix; returns the bare token or null when malformed. */
+/**
+ * Path every QR code points at. A code holds a full web address, so any phone
+ * camera offers to open it: https://<host>/s/<token>.
+ */
+const SCAN_PATH = '/s/';
+
+/** The web address a QR code encodes for a token. */
+function scanUrl(origin, token) {
+  return `${String(origin).replace(/\/+$/, '')}${SCAN_PATH}${token}`;
+}
+
+/**
+ * Accepts every form a code can arrive in and returns the bare token, or null
+ * when malformed: a scan address (https://host/s/<token>, with or without a
+ * query or trailing slash), the legacy "TALLY1:<token>" text, or the bare token.
+ */
 function parsePayload(payload) {
   if (typeof payload !== 'string') return null;
-  const t = payload.startsWith(QR_PREFIX) ? payload.slice(QR_PREFIX.length) : payload;
+  let t = payload.trim();
+  const m = /\/s\/([0-9a-fA-F]{64})(?:[/?#]|$)/.exec(t);
+  if (m && /^https?:\/\//i.test(t)) t = m[1];
+  else if (t.startsWith(QR_PREFIX)) t = t.slice(QR_PREFIX.length);
   const lower = t.trim().toLowerCase();
   return isTokenShape(lower) ? lower : null;
 }
@@ -66,4 +95,4 @@ function renderQr(payload) {
   return QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 2, scale: 12, color: { dark: '#000000', light: '#ffffff' } });
 }
 
-module.exports = { currentToken, parsePayload, renderQr, QR_PREFIX, slotFor, deriveToken };
+module.exports = { currentToken, parsePayload, renderQr, scanUrl, QR_PREFIX, SCAN_PATH, slotFor, deriveToken };

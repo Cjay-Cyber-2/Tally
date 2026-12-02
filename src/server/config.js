@@ -22,8 +22,11 @@ function str(name, fallback) {
 
 const config = {
   // Token rotation
-  TOKEN_ROTATION_SECONDS: num('TOKEN_ROTATION_SECONDS', 10),
-  TOKEN_TTL_SECONDS: num('TOKEN_TTL_SECONDS', 15),
+  TOKEN_ROTATION_SECONDS: num('TOKEN_ROTATION_SECONDS', 5),
+  TOKEN_TTL_SECONDS: num('TOKEN_TTL_SECONDS', 5),
+  // A code opened from a phone camera is held this long, so a student who has
+  // to sign in first can still finish the check-in it started.
+  CLAIM_WINDOW_SECONDS: num('CLAIM_WINDOW_SECONDS', 180),
 
   // Position
   POSITION_FRESHNESS_SECONDS: num('POSITION_FRESHNESS_SECONDS', 30),
@@ -35,7 +38,8 @@ const config = {
   DEFAULT_RELAY_MAX_FANOUT: num('DEFAULT_RELAY_MAX_FANOUT', 3),
   DEFAULT_RELAY_PEER_DISTANCE_M: num('DEFAULT_RELAY_PEER_DISTANCE_M', 15),
   DEFAULT_RELAY_RADIUS_M: num('DEFAULT_RELAY_RADIUS_M', 30),
-  DEFAULT_RELAY_GRANT_TTL_S: num('DEFAULT_RELAY_GRANT_TTL_S', 20),
+  // Relay codes live exactly this long; sessions cannot override it.
+  DEFAULT_RELAY_GRANT_TTL_S: num('DEFAULT_RELAY_GRANT_TTL_S', 5),
   DEFAULT_ISSUER_MOVE_LIMIT_M: num('DEFAULT_ISSUER_MOVE_LIMIT_M', 10),
 
   // Cluster validation

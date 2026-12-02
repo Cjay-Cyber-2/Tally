@@ -38,9 +38,10 @@ describe('Session creation and token rotation', () => {
     const { lecturer, session } = await h.classroom(0);
     const res = await lecturer.agent.get(`/api/sessions/${session.sessionId}/token`);
     expect(res.status).toBe(200);
-    expect(res.body.qrPayload).toMatch(/^TALLY1:[0-9a-f]{64}$/);
+    // A web address any phone camera can open: <origin>/s/<token>.
+    expect(res.body.qrPayload).toMatch(/^https?:\/\/[^/]+\/s\/[0-9a-f]{64}$/);
     expect(res.body.qrDataUrl).toMatch(/^data:image\/png;base64,/);
-    const plain = res.body.qrPayload.slice(7);
+    const plain = res.body.qrPayload.slice(-64);
     const { rows } = await h.db.query('SELECT token_hash, issued_at, expires_at FROM qr_tokens WHERE session_id = $1', [session.sessionId]);
     expect(rows).toHaveLength(1);
     expect(rows[0].token_hash).toBe(sha256(plain));
@@ -324,5 +325,169 @@ describe('Manual marking', () => {
     const { students, session } = await h.classroom(1);
     const res = await students[0].agent.post(`/api/sessions/${session.sessionId}/manual`).send({ studentId: students[0].studentId, reason: 'me' });
     expect(res.body.error).toBe('FORBIDDEN_ROLE');
+  });
+});
+
+describe('Codes opened from a phone camera (claim tickets)', () => {
+  const claim = (payload) => h.request(h.app).post('/api/attendance/claim').send({ token: payload });
+
+  test('every accepted code form is read: web address, legacy text and bare token', async () => {
+    const { parsePayload } = require('../src/server/services/tokens');
+    const t = 'ab'.repeat(32);
+    expect(parsePayload(`https://tally.example/s/${t}`)).toBe(t);
+    expect(parsePayload(`https://tally.example/s/${t}/?from=camera`)).toBe(t);
+    expect(parsePayload(`TALLY1:${t}`)).toBe(t);
+    expect(parsePayload(t.toUpperCase())).toBe(t);
+    expect(parsePayload(`https://tally.example/x/${t}`)).toBeNull();
+    expect(parsePayload('https://tally.example/s/short')).toBeNull();
+  });
+
+  test('the in-app scanner can submit the web address itself', async () => {
+    const { lecturer, students, session } = await h.classroom(1);
+    const url = await h.currentQr(lecturer, session.sessionId);
+    expect(url).toContain('/s/');
+    expect((await h.scan(students[0], url, h.at())).status).toBe(200);
+  });
+
+  test('a claim needs no sign-in and holds the scan after the code itself has expired', async () => {
+    const { lecturer, students, session, course } = await h.classroom(1);
+    const url = await h.currentQr(lecturer, session.sessionId);
+    const c = await claim(url);
+    expect(c.status).toBe(200);
+    expect(c.body).toMatchObject({ kind: 'direct', courseCode: course.courseCode });
+    expect(new Date(c.body.expiresAt).getTime()).toBeGreaterThan(Date.now() + 170000);
+
+    // The student signs in meanwhile; the rotating code dies after the claim.
+    await new Promise((r) => setTimeout(r, 50));
+    await h.db.query('UPDATE qr_tokens SET expires_at = now() WHERE session_id = $1', [session.sessionId]);
+    expect((await h.scan(students[0], url, h.at())).body.error).toBe('TOKEN_EXPIRED');
+    const res = await h.scan(students[0], undefined, h.at(), { claim: c.body.ticket });
+    expect(res.status).toBe(200);
+    expect(res.body.record.studentId).toBe(students[0].studentId);
+    // Every other check still applies: one record per student.
+    expect((await h.scan(students[0], undefined, h.at(), { claim: c.body.ticket })).body.error).toBe('ALREADY_RECORDED');
+  });
+
+  test('a held scan still runs the location and enrolment checks', async () => {
+    const { lecturer, students, session } = await h.classroom(1);
+    const outsider = await h.makeStudent();
+    const c = await claim(await h.currentQr(lecturer, session.sessionId));
+    expect((await h.scan(students[0], undefined, h.at(200, 0), { claim: c.body.ticket })).body.error).toBe('LOCATION_NOT_VERIFIED');
+    expect((await h.scan(outsider, undefined, h.at(), { claim: c.body.ticket })).body.error).toBe('NOT_ENROLLED');
+  });
+
+  test('expired, unknown and malformed codes cannot be claimed', async () => {
+    const { lecturer, session } = await h.classroom(0);
+    const url = await h.currentQr(lecturer, session.sessionId);
+    await h.db.query(`UPDATE qr_tokens SET expires_at = now() - interval '1 second' WHERE session_id = $1`, [session.sessionId]);
+    expect((await claim(url)).body.error).toBe('TOKEN_EXPIRED');
+    expect((await claim(`https://x.test/s/${'0'.repeat(64)}`)).body.error).toBe('TOKEN_NOT_FOUND');
+    expect((await claim('garbage')).body.error).toBe('TOKEN_NOT_FOUND');
+    expect((await h.request(h.app).post('/api/attendance/claim').send({})).body.error).toBe('INVALID_INPUT');
+  });
+
+  test('a forged, altered or lapsed ticket is refused with CLAIM_EXPIRED', async () => {
+    const { lecturer, students, session } = await h.classroom(1);
+    const c = await claim(await h.currentQr(lecturer, session.sessionId));
+    const t = c.body.ticket;
+    const altered = t.slice(0, -2) + (t.endsWith('AA') ? 'BB' : 'AA');
+    const { makeTicket } = require('../src/server/services/claims');
+    const [, token] = t.split('.');
+    const lapsed = makeTicket(token, Date.now() - 10 * 60 * 1000).ticket;
+    for (const bad of [altered, lapsed, 'c1.x.1.2.y']) {
+      const res = await h.scan(students[0], undefined, h.at(), { claim: bad });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('CLAIM_EXPIRED');
+    }
+  });
+
+  test('closing the session cancels a held scan', async () => {
+    const { lecturer, students, session } = await h.classroom(1);
+    const c = await claim(await h.currentQr(lecturer, session.sessionId));
+    await lecturer.agent.post(`/api/sessions/${session.sessionId}/close`);
+    const res = await h.scan(students[0], undefined, h.at(), { claim: c.body.ticket });
+    expect(res.status).toBe(400);
+    expect(['TOKEN_EXPIRED', 'SESSION_CLOSED']).toContain(res.body.error);
+  });
+});
+
+describe('Code lifetimes and steady (printable) codes', () => {
+  test('out of the box a direct code changes every 5 seconds and lives exactly 5 seconds', () => {
+    const { execFileSync } = require('child_process');
+    const out = execFileSync(
+      process.execPath,
+      ['-e', "const c=require('./src/server/config');console.log(JSON.stringify([c.TOKEN_ROTATION_SECONDS,c.TOKEN_TTL_SECONDS,c.DEFAULT_RELAY_GRANT_TTL_S]))"],
+      { cwd: require('path').join(__dirname, '..'), env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, NODE_ENV: 'test', JWT_SECRET: 'x' } },
+    );
+    expect(JSON.parse(String(out).trim())).toEqual([5, 5, 5]);
+  });
+
+  test('a steady code stays the same, never expires on its own, and can be scanned', async () => {
+    const lecturer = await h.makeLecturer();
+    const course = await h.makeCourse(lecturer);
+    const student = await h.makeStudent();
+    await h.enrol(lecturer, course.courseId, [student.studentId]);
+    const session = await h.openSession(lecturer, course.courseId, { qrMode: 'steady' });
+    expect(session.qrMode).toBe('steady');
+    const first = await lecturer.agent.get(`/api/sessions/${session.sessionId}/token?image=0`);
+    expect(first.body).toMatchObject({ steady: true, rotationSeconds: null, expiresAt: null, nextRotationAt: null });
+    // A later slot gives the very same code.
+    const tokens = require('../src/server/services/tokens');
+    const row = (await h.db.query('SELECT * FROM attendance_sessions WHERE session_id = $1', [session.sessionId])).rows[0];
+    const later = await tokens.currentToken(db, row, Date.now() + 3600 * 1000);
+    expect(first.body.qrPayload.slice(-64)).toBe(later.token);
+    const { rows } = await h.db.query(`SELECT expires_at = 'infinity'::timestamptz AS forever FROM qr_tokens WHERE session_id = $1`, [session.sessionId]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].forever).toBe(true);
+    expect((await h.scan(student, first.body.qrPayload, h.at())).status).toBe(200);
+  });
+
+  test('closing the session kills a steady code', async () => {
+    const lecturer = await h.makeLecturer();
+    const course = await h.makeCourse(lecturer);
+    const student = await h.makeStudent();
+    await h.enrol(lecturer, course.courseId, [student.studentId]);
+    const session = await h.openSession(lecturer, course.courseId, { qrMode: 'steady' });
+    const url = (await lecturer.agent.get(`/api/sessions/${session.sessionId}/token?image=0`)).body.qrPayload;
+    await lecturer.agent.post(`/api/sessions/${session.sessionId}/close`);
+    expect((await h.scan(student, url, h.at())).status).toBe(400);
+    expect((await h.request(h.app).post('/api/attendance/claim').send({ token: url })).status).toBe(400);
+  });
+
+  test('rotating is the default; a steady code is refused for relay sessions', async () => {
+    const { session } = await h.classroom(0);
+    expect(session.qrMode).toBe('rotating');
+    const lecturer = await h.makeLecturer();
+    const course = await h.makeCourse(lecturer);
+    const res = await lecturer.agent.post('/api/sessions').send({
+      courseId: course.courseId, latitude: h.ANCHOR.lat, longitude: h.ANCHOR.lng, scanMode: 'relay', qrMode: 'steady',
+    });
+    expect(res.status).toBe(400);
+    const bad = await lecturer.agent.post('/api/sessions').send({
+      courseId: course.courseId, latitude: h.ANCHOR.lat, longitude: h.ANCHOR.lng, qrMode: 'forever',
+    });
+    expect(bad.status).toBe(400);
+  });
+});
+
+
+describe('Opening a code link straight from a phone camera', () => {
+  test('the first request claims the code and hands the claim to the page', async () => {
+    const { lecturer, students, session } = await h.classroom(1);
+    const url = await h.currentQr(lecturer, session.sessionId);
+    const path = new URL(url).pathname;
+    const res = await h.request(h.app).get(path);
+    expect(res.status).toBe(303);
+    const loc = res.headers.location;
+    expect(loc.startsWith(`${path}?held=1#`)).toBe(true);
+    const held = JSON.parse(decodeURIComponent(loc.split('#')[1]));
+    expect(held.kind).toBe('direct');
+    // The claim completes the check-in after sign-in.
+    expect((await h.scan(students[0], undefined, h.at(), { claim: held.ticket })).status).toBe(200);
+  });
+
+  test('a dead code link falls through to the page, which explains the problem', async () => {
+    const res = await h.request(h.app).get(`/s/${'0'.repeat(64)}`);
+    expect(res.status).toBe(404); // no Next.js in the test app: it fell through
   });
 });

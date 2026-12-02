@@ -6,13 +6,14 @@
  * as a QR code to a neighbour. The receiver then runs the full attendance
  * pipeline (every Direct Mode check) plus checks R1–R6.
  */
+const config = require('../config');
 const db = require('../db/pool');
 const { fail } = require('../lib/errors');
 const { randomToken, sha256 } = require('../lib/crypto');
 const { haversine } = require('../lib/geo');
 const { parsePosition } = require('./position');
 const { assertLiveBinding } = require('./attendance');
-const { QR_PREFIX } = require('./tokens');
+const { QR_PREFIX, scanUrl } = require('./tokens');
 
 function parseSessionId(v) {
   const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
@@ -20,7 +21,7 @@ function parseSessionId(v) {
   return n;
 }
 
-async function issueGrant(auth, body) {
+async function issueGrant(auth, body, { origin = null } = {}) {
   if (!body || typeof body !== 'object') fail('INVALID_INPUT');
   const sessionId = parseSessionId(body.sessionId);
   const current = parsePosition(body, { requireTime: false });
@@ -49,8 +50,12 @@ async function issueGrant(auth, body) {
     if (moved > session.issuer_move_limit_m) fail('ISSUER_MOVED');
 
     // ---- G4: fan-out ----
+    // Counts codes that were used or are still live. A 5-second code that
+    // lapsed before anyone scanned it does not use up one of the shares.
     const c = await client.query(
-      'SELECT count(*)::int AS n FROM relay_grants WHERE session_id = $1 AND issuer_student_id = $2',
+      `SELECT count(*)::int AS n FROM relay_grants
+        WHERE session_id = $1 AND issuer_student_id = $2
+          AND (uses_remaining < 1 OR expires_at > now())`,
       [sessionId, auth.studentId],
     );
     const issued = c.rows[0].n;
@@ -65,12 +70,13 @@ async function issueGrant(auth, body) {
       `INSERT INTO relay_grants (relay_token_hash, session_id, issuer_student_id, hop_depth, expires_at, uses_remaining)
        VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5), 1)
        RETURNING expires_at`,
-      [sha256(token), sessionId, auth.studentId, receiverDepth, session.relay_grant_ttl_s],
+      [sha256(token), sessionId, auth.studentId, receiverDepth, config.DEFAULT_RELAY_GRANT_TTL_S],
     );
     return {
-      relayPayload: QR_PREFIX + token,
+      // A web address, so the receiver can scan it with any camera.
+      relayPayload: origin ? scanUrl(origin, token) : QR_PREFIX + token,
       expiresAt: ins.rows[0].expires_at,
-      ttlSeconds: session.relay_grant_ttl_s,
+      ttlSeconds: config.DEFAULT_RELAY_GRANT_TTL_S,
       usesRemaining: session.relay_max_fanout - (issued + 1),
       hopDepth: receiverDepth,
     };
@@ -83,7 +89,9 @@ async function grantStatus(auth, sessionIdRaw) {
   const session = s.rows[0];
   if (!session) fail('NOT_FOUND', 'Session not found.');
   const c = await db.query(
-    'SELECT count(*)::int AS n FROM relay_grants WHERE session_id = $1 AND issuer_student_id = $2',
+    `SELECT count(*)::int AS n FROM relay_grants
+      WHERE session_id = $1 AND issuer_student_id = $2
+        AND (uses_remaining < 1 OR expires_at > now())`,
     [sessionId, auth.studentId],
   );
   const issued = c.rows[0].n;

@@ -13,6 +13,7 @@ const CODES = {
   INVALID_INPUT: [400, 'The request could not be processed. Please try again.'],
   TOKEN_NOT_FOUND: [400, 'That code is not valid. Scan the current code on the screen.'],
   TOKEN_EXPIRED: [400, 'That code has expired. Scan the current code on the screen.'],
+  CLAIM_EXPIRED: [400, 'Your scan was held for a few minutes and has now run out. Scan the code on the screen again.'],
   SESSION_CLOSED: [400, 'This attendance session has closed.'],
   INVALID_VENUE: [400, 'The venue location or radius is not valid.'],
   NOT_ENROLLED: [403, 'You are not enrolled in this course.'],

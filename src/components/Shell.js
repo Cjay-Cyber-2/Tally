@@ -66,10 +66,11 @@ export default function Shell({ roles, children, wide = false }) {
       })
       .catch((e) => {
         if (e.name === "AbortError") return;
-        router.replace("/login");
+        // Come back here after signing in (a held scan carries on from here).
+        router.replace(`/login?next=${encodeURIComponent(path || "/")}`);
       });
     return () => ctrl.abort();
-  }, [router, roles]);
+  }, [router, roles, path]);
 
   async function signOut() {
     try {

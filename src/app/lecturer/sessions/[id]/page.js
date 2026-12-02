@@ -90,18 +90,64 @@ function Live() {
     },
     [id],
   );
-  const pollToken = useCallback(
-    async (signal) => {
-      try {
-        setToken(await api(`/sessions/${id}/token`, { signal }));
-      } catch (e) {
-        if (e.name !== "AbortError" && e.status !== 0) setToken(null);
-      }
-    },
-    [id],
-  );
   usePoll(pollRoster, 3000, isOpen);
-  usePoll(pollToken, 2000, isOpen);
+
+  // Fetch each new code the moment the old one is replaced (every 5 s), so
+  // the screen never shows a code that has already stopped working. A steady
+  // code never changes, so it is only checked occasionally.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const ctrl = new AbortController();
+    let timer;
+    let stopped = false;
+    async function tick() {
+      let delay = 1000;
+      try {
+        const t = await api(`/sessions/${id}/token`, { signal: ctrl.signal });
+        setToken(t);
+        if (t.steady) delay = 30000;
+        else if (typeof t.msUntilRotation === "number")
+          delay = Math.max(150, t.msUntilRotation + 80);
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        if (e.status !== 0) setToken(null);
+        delay = 2000;
+      }
+      if (!stopped) timer = setTimeout(tick, delay);
+    }
+    tick();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [id, isOpen]);
+
+  function printCode() {
+    if (!token || !token.qrDataUrl) return;
+    const w = window.open("", "_blank");
+    if (!w) return;
+    const title = session ? `${session.courseCode} attendance` : "Attendance";
+    const doc = w.document;
+    doc.title = title;
+    const style = doc.createElement("style");
+    style.textContent =
+      "body{font-family:system-ui,sans-serif;text-align:center;padding:2rem;color:#111}" +
+      "h1{font-size:2rem;margin:0 0 .5rem}p{font-size:1.1rem;margin:.4rem 0}" +
+      "img{width:min(80vw,520px);height:auto;margin:1.2rem auto;display:block}";
+    doc.head.appendChild(style);
+    const h1 = doc.createElement("h1");
+    h1.textContent = title;
+    const p1 = doc.createElement("p");
+    p1.textContent = "Scan with your phone camera or the Tally app to check in.";
+    const img = doc.createElement("img");
+    img.alt = "Attendance QR code";
+    img.src = token.qrDataUrl;
+    const p2 = doc.createElement("p");
+    p2.textContent = "You must be in the room for the check-in to count.";
+    doc.body.append(h1, p1, img, p2);
+    img.onload = () => w.print();
+  }
 
   // final refresh once closed
   useEffect(() => {
@@ -283,14 +329,16 @@ function Live() {
             <p className="muted small">
               {isRelay
                 ? "Show this to the students nearest you. Once they are counted, their phones carry it to the rows behind."
-                : "Put this on the projector or hold up your phone. Everyone scans the same code."}
+                : token && token.steady
+                  ? "This code stays the same until you close the session, so you can print it. Students still have to be in the room."
+                  : "Put this on the projector or hold up your phone. It changes every 5 seconds; students can scan with Tally or their phone camera."}
             </p>
             <div className="qr-box">
               {token ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={token.qrDataUrl}
-                  alt="Rotating attendance QR code"
+                  alt={token.steady ? "Attendance QR code" : "Rotating attendance QR code"}
                   width={600}
                   height={600}
                 />
@@ -311,6 +359,11 @@ function Live() {
               >
                 Fullscreen / projector
               </button>
+              {token && token.steady ? (
+                <button type="button" className="btn" onClick={printCode}>
+                  Print the code
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-danger"
