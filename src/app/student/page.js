@@ -1,0 +1,57 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import { fmtDateTime, STUDENT } from '@/lib/format';
+import Shell from '@/components/Shell';
+import PrivacyGate from '@/components/PrivacyGate';
+import { Alert, StatusBadge } from '@/components/ui';
+
+function History() {
+  const [records, setRecords] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    const c = new AbortController();
+    api('/attendance/mine', { signal: c.signal })
+      .then((d) => setRecords(d.records))
+      .catch((e) => e.name !== 'AbortError' && setError(e.message));
+    return () => c.abort();
+  }, []);
+  return (
+    <section aria-labelledby="hist">
+      <h2 id="hist">My attendance</h2>
+      <Alert kind="error">{error}</Alert>
+      {records === null && !error ? <p className="muted">Loading…</p> : null}
+      {records && records.length === 0 ? <p className="muted">No attendance recorded yet.</p> : null}
+      <ul className="list">
+        {(records || []).map((r) => (
+          <li key={r.recordId} className="row row-between">
+            <div>
+              <strong>{r.courseCode}</strong> <span className="muted">{r.courseTitle}</span>
+              <div className="small muted">{fmtDateTime(r.scanTime)}</div>
+            </div>
+            <StatusBadge status={r.status} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function StudentHome() {
+  return (
+    <Shell roles={STUDENT}>
+      {(user) => (
+        <PrivacyGate>
+          <h1>Hello{user.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}</h1>
+          <Link href="/student/scan" className="btn btn-primary btn-xl">
+            Scan attendance code
+          </Link>
+          <div className="card" style={{ marginTop: '1rem' }}>
+            <History />
+          </div>
+        </PrivacyGate>
+      )}
+    </Shell>
+  );
+}

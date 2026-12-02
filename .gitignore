@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.local-pg/
+.test-pg/
+coverage/
+.env
+.claude/
+*.log
