@@ -2,6 +2,9 @@
   "name": "tally",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "description": "Tally — QR Code-Based Student Attendance Management System",
   "scripts": {
     "dev": "node server.js",
