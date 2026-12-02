@@ -30,6 +30,7 @@ export default function Home() {
   const dashHref = user ? homeFor(user.role) : "/login";
   return (
     <div className="landing">
+      <div className="landing-margin" aria-hidden="true" />
       <a href="#main" className="skip">
         Skip to content
       </a>

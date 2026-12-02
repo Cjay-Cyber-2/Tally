@@ -8,48 +8,53 @@
    ========================================================================= */
 
 :root {
-  /* Canvas */
-  --ink: #07080f;
-  --ink-2: #0b0d18;
-  --surface: rgba(255, 255, 255, 0.035);
-  --surface-2: rgba(255, 255, 255, 0.06);
-  --surface-solid: #11131d;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-2: rgba(255, 255, 255, 0.16);
+  /* Canvas — warm register paper. (--ink is the page colour, --text the
+     ink you write with; the names predate the light theme.) */
+  --ink: #f4f1e8;
+  --ink-2: #ece7da;
+  --surface: #fffdf8;
+  --surface-2: rgba(20, 22, 28, 0.045);
+  --surface-solid: #fffdf8;
+  --border: rgba(20, 22, 28, 0.12);
+  --border-2: rgba(20, 22, 28, 0.22);
 
   /* Type */
-  --text: #eef1f8;
-  --muted: #9aa3ba;
-  --faint: #6b7489;
+  --text: #14161b;
+  --muted: #545a65;
+  --faint: #7d828c;
 
-  /* Signal */
-  --lime: #cbff4d;
-  --lime-ink: #0b1102;
-  --lime-glow: rgba(203, 255, 77, 0.3);
-  --volt: #6b8aff;
-  --volt-soft: rgba(107, 138, 255, 0.14);
+  /* Signal. Lime is a highlighter on paper: it fills, it never writes.
+     Anything that has to be *read* in the present colour uses --lime-text. */
+  --lime: #d2ff3c;
+  --lime-text: #3a6600;
+  --lime-ink: #0f1700;
+  --lime-glow: rgba(150, 205, 0, 0.35);
+  --volt: #2948d8;
+  --volt-soft: rgba(41, 72, 216, 0.08);
+  --margin-red: rgba(205, 52, 74, 0.32);
 
   /* States */
-  --ok: #5ce4a7;
-  --ok-bg: rgba(92, 228, 167, 0.11);
-  --ok-border: rgba(92, 228, 167, 0.3);
-  --bad: #ff7a90;
-  --bad-bg: rgba(255, 122, 144, 0.1);
-  --bad-border: rgba(255, 122, 144, 0.3);
-  --warn: #ffc46b;
-  --warn-bg: rgba(255, 196, 107, 0.1);
-  --warn-border: rgba(255, 196, 107, 0.3);
+  --ok: #157a4b;
+  --ok-bg: rgba(21, 122, 75, 0.08);
+  --ok-border: rgba(21, 122, 75, 0.3);
+  --bad: #bf2c45;
+  --bad-bg: rgba(191, 44, 69, 0.07);
+  --bad-border: rgba(191, 44, 69, 0.3);
+  --warn: #9a5a00;
+  --warn-bg: rgba(214, 140, 0, 0.09);
+  --warn-border: rgba(170, 105, 0, 0.3);
 
   --radius: 18px;
   --radius-sm: 11px;
   --radius-xs: 8px;
-  --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
-  --shadow-lift: 0 32px 70px -24px rgba(0, 0, 0, 0.85);
+  --shadow: 0 1px 0 rgba(20, 22, 28, 0.05), 0 18px 40px -24px rgba(20, 22, 28, 0.35);
+  /* The one hard shadow: an ink offset, like a card stamped onto the page. */
+  --shadow-lift: 7px 7px 0 var(--text);
 
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.6;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -75,11 +80,10 @@ body::before {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(ellipse 110% 80% at 50% 0%, #000 35%, transparent 78%);
+  /* Exercise-book rules: faint blue lines, the page a register is kept on. */
+  background-image: linear-gradient(rgba(41, 72, 216, 0.075) 1px, transparent 1px);
+  background-size: 100% 34px;
+  mask-image: linear-gradient(#000 0, #000 70%, transparent 100%);
 }
 body > * {
   position: relative;
@@ -110,7 +114,7 @@ h3 {
   font-size: 1.08rem;
 }
 a {
-  color: var(--lime);
+  color: var(--lime-text);
   text-underline-offset: 4px;
 }
 button,
@@ -145,7 +149,7 @@ img {
   color: var(--lime-ink);
 }
 :focus-visible {
-  outline: 2px solid var(--lime);
+  outline: 2px solid var(--lime-text);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -214,7 +218,7 @@ img {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-weight: 600;
-  color: var(--lime);
+  color: var(--lime-text);
   margin-bottom: 0.9rem;
 }
 .eyebrow::before {
@@ -237,7 +241,7 @@ img {
   text-decoration: none;
 }
 .brand-period {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .brand-mark-logo {
   display: inline-flex;
@@ -344,23 +348,31 @@ img {
 }
 .btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(20, 22, 28, 0.45);
+  background: #fff;
 }
 .btn:active:not(:disabled) {
   transform: translateY(0);
 }
+/* The main action is a highlighter sticker pressed onto the page: lime fill,
+   ink outline, a hard ink shadow that tightens when you press it. */
 .btn-primary {
   background: var(--lime);
   color: var(--lime-ink);
-  border-color: var(--lime);
+  border: 1.5px solid var(--text);
+  box-shadow: 3px 3px 0 var(--text);
   font-weight: 750;
 }
 .btn-primary:hover:not(:disabled) {
-  background: #d7ff6e;
-  border-color: #d7ff6e;
+  background: #c8f828;
+  border-color: var(--text);
   color: var(--lime-ink);
-  box-shadow: 0 10px 34px -8px var(--lime-glow);
+  transform: translate(-1px, -2px);
+  box-shadow: 5px 5px 0 var(--text);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--text);
 }
 /* A sweep of light crosses the main action — a scan passing over it. */
 .btn-primary::after {
@@ -381,8 +393,8 @@ img {
   font-weight: 750;
 }
 .btn-dark:hover:not(:disabled) {
-  background: #fff;
-  border-color: #fff;
+  background: #000;
+  border-color: #000;
   color: var(--ink);
 }
 .btn-light {
@@ -413,13 +425,13 @@ img {
 .btn-danger {
   background: var(--bad);
   border-color: var(--bad);
-  color: #2a0109;
+  color: #fff;
   font-weight: 700;
 }
 .btn-danger:hover:not(:disabled) {
-  background: #ff93a5;
-  border-color: #ff93a5;
-  color: #2a0109;
+  background: #a3213a;
+  border-color: #a3213a;
+  color: #fff;
 }
 .btn-sm {
   min-height: 38px;
@@ -455,7 +467,7 @@ img {
   transition: background 0.18s;
 }
 .icon-button:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(20, 22, 28, 0.09);
 }
 .mobile-menu {
   display: none;
@@ -498,7 +510,7 @@ textarea {
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-2);
   border-radius: var(--radius-xs);
-  background: rgba(0, 0, 0, 0.35);
+  background: #fffefa;
   color: var(--text);
   font-size: 1rem;
   transition:
@@ -514,9 +526,9 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--lime);
-  background: rgba(0, 0, 0, 0.5);
-  box-shadow: 0 0 0 3px rgba(203, 255, 77, 0.16);
+  border-color: var(--lime-text);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(210, 255, 60, 0.55);
 }
 textarea {
   min-height: 8rem;
@@ -524,7 +536,7 @@ textarea {
 select {
   appearance: none;
   padding-right: 2.6rem;
-  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%239aa3ba' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23545a65' stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1rem center;
 }
@@ -566,8 +578,8 @@ input[type="radio"] {
   margin-bottom: 0.3rem;
 }
 .check:has(input:checked) {
-  background: rgba(203, 255, 77, 0.08);
-  border-color: rgba(203, 255, 77, 0.45);
+  background: rgba(210, 255, 60, 0.21);
+  border-color: rgba(80, 125, 0, 0.45);
 }
 .password-field {
   position: relative;
@@ -581,7 +593,7 @@ input[type="radio"] {
   top: 5px;
   bottom: 5px;
   border: 0;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(20, 22, 28, 0.07);
   border-radius: 6px;
   padding: 0 12px;
   font-size: 0.75rem;
@@ -590,7 +602,7 @@ input[type="radio"] {
 }
 .password-field button:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(20, 22, 28, 0.13);
 }
 
 /* ---------- Surfaces ---------- */
@@ -680,9 +692,9 @@ fieldset.card {
 }
 .badge-present,
 .badge-open {
-  color: var(--lime);
-  background: rgba(203, 255, 77, 0.12);
-  border-color: rgba(203, 255, 77, 0.35);
+  color: var(--lime-ink);
+  background: var(--lime);
+  border-color: rgba(80, 125, 0, 0.35);
 }
 .badge-open::before {
   content: "";
@@ -700,7 +712,7 @@ fieldset.card {
   }
   50% {
     opacity: 0.65;
-    box-shadow: 0 0 0 5px rgba(203, 255, 77, 0);
+    box-shadow: 0 0 0 5px rgba(150, 205, 0, 0);
   }
 }
 .badge-late,
@@ -718,9 +730,9 @@ fieldset.card {
   display: inline-block;
   padding: 0.22rem 0.6rem;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.3);
+  border: 1px solid rgba(41, 72, 216, 0.3);
   border-radius: 6px;
-  color: #a6b9ff;
+  color: var(--volt);
   font-family: var(--font-mono), monospace;
   font-size: 0.75rem;
   font-weight: 650;
@@ -744,7 +756,7 @@ fieldset.card {
 .seg-tabs {
   display: inline-flex;
   padding: 4px;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
   gap: 3px;
@@ -793,7 +805,7 @@ fieldset.card {
   flex: none;
   width: 19px;
   height: 19px;
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  border: 2px solid rgba(20, 22, 28, 0.14);
   border-top-color: var(--lime);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
@@ -826,7 +838,7 @@ fieldset.card {
   height: 720px;
   top: -320px;
   left: -180px;
-  background: rgba(107, 138, 255, 0.2);
+  background: rgba(41, 72, 216, 0.07);
   animation: drift-a 22s ease-in-out infinite alternate;
 }
 .landing::after {
@@ -834,7 +846,7 @@ fieldset.card {
   height: 560px;
   top: 60px;
   right: -220px;
-  background: rgba(203, 255, 77, 0.13);
+  background: rgba(210, 255, 60, 0.34);
   animation: drift-b 26s ease-in-out infinite alternate;
 }
 @keyframes drift-a {
@@ -851,6 +863,17 @@ fieldset.card {
   position: relative;
   z-index: 1;
 }
+.landing-margin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: max(24px, calc((100% - 1240px) / 2 - 40px));
+  width: 1px;
+  background: var(--margin-red);
+  box-shadow: 4px 0 0 var(--margin-red);
+  pointer-events: none;
+  z-index: 0;
+}
 .landing-wrap {
   width: min(1240px, calc(100% - 5rem));
   margin-inline: auto;
@@ -859,7 +882,7 @@ fieldset.card {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(7, 8, 15, 0.72);
+  background: rgba(244, 241, 232, 0.86);
   backdrop-filter: blur(20px) saturate(140%);
   border-bottom: 1px solid var(--border);
 }
@@ -888,7 +911,7 @@ fieldset.card {
 }
 .landing-links a:hover,
 .nav-signin:hover {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .nav-actions {
   display: flex;
@@ -936,9 +959,17 @@ fieldset.card {
   margin-bottom: 1.8rem;
 }
 .hero-count {
-  color: var(--lime);
+  color: var(--text);
   position: relative;
   display: inline-block;
+  padding: 0 0.08em;
+  background: linear-gradient(var(--lime), var(--lime)) no-repeat 0 88% / 0% 0.5em;
+  animation: highlighter 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.45s forwards;
+}
+@keyframes highlighter {
+  to {
+    background-size: 100% 0.5em;
+  }
 }
 /* The underline is a tally slash, not a straight rule. */
 .hero-count::after {
@@ -948,10 +979,10 @@ fieldset.card {
   left: 0;
   right: -2px;
   bottom: 0.06em;
-  background: var(--lime);
+  background: var(--text);
   border-radius: 4px;
-  opacity: 0.85;
-  box-shadow: 0 0 26px var(--lime-glow);
+  opacity: 0;
+  box-shadow: none;
   transform-origin: left;
   animation: slash-sweep 1s cubic-bezier(0.2, 0.9, 0.3, 1) 0.5s both;
 }
@@ -990,7 +1021,7 @@ fieldset.card {
   transition: color 0.18s;
 }
 .hero-secondary:hover {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .play-icon {
   display: grid;
@@ -1018,7 +1049,7 @@ fieldset.card {
   margin: 0 0.3rem;
 }
 .hero-note svg {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .hero-bottom {
   grid-column: 1 / -1;
@@ -1036,7 +1067,7 @@ fieldset.card {
   font-family: var(--font-mono), monospace;
   font-size: 0.75rem;
   letter-spacing: 0.14em;
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .hero-bottom > svg {
   color: var(--faint);
@@ -1062,7 +1093,7 @@ fieldset.card {
   font-size: 1.9rem;
   font-weight: 800;
   letter-spacing: -0.05em;
-  color: var(--lime);
+  color: var(--lime-text);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -1095,7 +1126,7 @@ fieldset.card {
   width: 3px;
   height: 100%;
   border-radius: 2px;
-  background: var(--lime);
+  background: var(--lime-text);
   box-shadow: 0 0 10px var(--lime-glow);
   transform-origin: bottom;
   animation: stroke-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
@@ -1107,7 +1138,7 @@ fieldset.card {
   height: 3px;
   bottom: 45%;
   border-radius: 2px;
-  background: var(--lime);
+  background: var(--lime-text);
   box-shadow: 0 0 10px var(--lime-glow);
   transform: rotate(-20deg);
   transform-origin: left;
@@ -1138,7 +1169,7 @@ fieldset.card {
   width: 94%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(107, 138, 255, 0.16), transparent 68%);
+  background: radial-gradient(circle, rgba(41, 72, 216, 0.16), transparent 68%);
   z-index: -2;
 }
 .demo-orbit {
@@ -1154,7 +1185,7 @@ fieldset.card {
   transform: rotate(48deg) scaleY(0.8);
   width: 94%;
   border-style: dashed;
-  border-color: rgba(203, 255, 77, 0.16);
+  border-color: rgba(80, 125, 0, 0.16);
 }
 .demo-label {
   position: absolute;
@@ -1176,9 +1207,9 @@ fieldset.card {
 .demo-ticket {
   width: 362px;
   max-width: 100%;
-  background: linear-gradient(170deg, #161a28, #0d1018);
+  background: var(--surface-solid);
   padding: 24px 26px 18px;
-  border: 1px solid var(--border-2);
+  border: 1.5px solid var(--text);
   border-radius: 22px;
   box-shadow: var(--shadow-lift);
   transform: rotate(-4deg);
@@ -1210,7 +1241,7 @@ fieldset.card {
 .demo-mode {
   display: flex;
   padding: 3px;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 9px;
   gap: 2px;
@@ -1254,7 +1285,7 @@ fieldset.card {
   position: absolute;
   width: 28px;
   height: 28px;
-  border-color: var(--lime);
+  border-color: var(--lime-text);
   border-style: solid;
   z-index: 1;
 }
@@ -1276,7 +1307,7 @@ fieldset.card {
   right: 0;
   top: 20%;
   height: 2px;
-  background: var(--lime);
+  background: var(--lime-text);
   box-shadow: 0 0 20px 3px var(--lime-glow);
   animation: scan 4.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
@@ -1338,7 +1369,7 @@ fieldset.card {
   gap: 6px;
 }
 .demo-ticket-bottom strong {
-  color: var(--lime);
+  color: var(--lime-text);
   font-variant-numeric: tabular-nums;
 }
 .demo-example {
@@ -1364,7 +1395,7 @@ fieldset.card {
 }
 .demo-confirm.is-confirmed {
   transform: rotate(0) translateY(-6px);
-  border-color: rgba(203, 255, 77, 0.4);
+  border-color: rgba(80, 125, 0, 0.4);
 }
 .demo-confirm strong {
   display: block;
@@ -1410,7 +1441,7 @@ fieldset.card {
   bottom: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
-  color: var(--lime);
+  color: var(--lime-text);
   font-size: 0.8125rem;
   display: flex;
   gap: 8px;
@@ -1423,8 +1454,8 @@ fieldset.card {
     border-color 0.18s;
 }
 .demo-try:hover {
-  background: rgba(203, 255, 77, 0.1);
-  border-color: rgba(203, 255, 77, 0.4);
+  background: rgba(210, 255, 60, 0.26);
+  border-color: rgba(80, 125, 0, 0.4);
 }
 
 /* ---- Workflow ---- */
@@ -1486,14 +1517,14 @@ fieldset.card {
   height: 56px;
   border-radius: 16px;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.25);
+  border: 1px solid rgba(41, 72, 216, 0.25);
   color: var(--volt);
   margin-bottom: 24px;
 }
 .workflow-item:nth-child(3) .workflow-icon {
-  background: rgba(203, 255, 77, 0.1);
-  border-color: rgba(203, 255, 77, 0.3);
-  color: var(--lime);
+  background: rgba(210, 255, 60, 0.26);
+  border-color: rgba(80, 125, 0, 0.3);
+  color: var(--lime-text);
 }
 .workflow-item h3 {
   font-size: 1.3rem;
@@ -1527,15 +1558,16 @@ fieldset.card {
     transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .feature-panel:hover {
-  border-color: var(--border-2);
-  transform: translateY(-4px);
+  border-color: var(--text);
+  transform: translate(-2px, -4px);
+  box-shadow: 5px 5px 0 var(--text);
 }
 .feature-blue {
-  background: linear-gradient(165deg, rgba(203, 255, 77, 0.12), rgba(203, 255, 77, 0.03));
-  border-color: rgba(203, 255, 77, 0.3);
+  background: linear-gradient(165deg, rgba(210, 255, 60, 0.45), rgba(210, 255, 60, 0.08));
+  border-color: rgba(80, 125, 0, 0.3);
 }
 .feature-blue:hover {
-  border-color: rgba(203, 255, 77, 0.55);
+  border-color: rgba(80, 125, 0, 0.55);
 }
 .feature-tag {
   font-family: var(--font-mono), monospace;
@@ -1545,7 +1577,7 @@ fieldset.card {
   margin-bottom: 16px;
 }
 .feature-blue .feature-tag {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .feature-panel h3 {
   font-size: 1.55rem;
@@ -1597,9 +1629,9 @@ fieldset.card {
   place-items: center;
   width: 148px;
   height: 148px;
-  border: 1px dashed rgba(107, 138, 255, 0.35);
+  border: 1px dashed rgba(41, 72, 216, 0.35);
   border-radius: 50%;
-  box-shadow: 0 0 0 22px rgba(107, 138, 255, 0.04);
+  box-shadow: 0 0 0 22px rgba(41, 72, 216, 0.04);
 }
 .location-ring > div {
   display: grid;
@@ -1607,13 +1639,13 @@ fieldset.card {
   width: 82px;
   height: 82px;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.4);
+  border: 1px solid rgba(41, 72, 216, 0.4);
   border-radius: 50%;
   color: var(--volt);
 }
 .location-ring > span {
   position: absolute;
-  background: var(--lime);
+  background: var(--lime-text);
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1665,7 +1697,7 @@ fieldset.card {
   flex: none;
   border-radius: 15px;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.25);
+  border: 1px solid rgba(41, 72, 216, 0.25);
   color: var(--volt);
 }
 .relay-banner h3 {
@@ -1712,14 +1744,14 @@ fieldset.card {
   transition: color 0.18s;
 }
 .faq-list summary:hover {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .faq-list summary::-webkit-details-marker {
   display: none;
 }
 .faq-list summary::after {
   content: "+";
-  color: var(--lime);
+  color: var(--lime-text);
   font-size: 1.5rem;
   font-weight: 300;
   line-height: 1;
@@ -1728,7 +1760,7 @@ fieldset.card {
   content: "−";
 }
 .faq-list details[open] summary {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .faq-list p {
   font-size: 0.875rem;
@@ -1750,6 +1782,8 @@ fieldset.card {
   padding: 0 46px;
   overflow: hidden;
   margin-top: 56px;
+  border: 1.5px solid var(--text);
+  box-shadow: var(--shadow-lift);
 }
 .closing-inner {
   padding-block: 62px;
@@ -1812,7 +1846,7 @@ fieldset.card {
   text-decoration: none;
 }
 .landing-footer > div a:hover {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 
 /* ============================================================================
@@ -1824,7 +1858,7 @@ fieldset.card {
   min-height: 100vh;
 }
 .auth-story {
-  background: linear-gradient(165deg, #0d1322, #070810 60%);
+  background: var(--ink-2);
   padding: 38px 48px;
   display: flex;
   flex-direction: column;
@@ -1839,7 +1873,7 @@ fieldset.card {
   width: 520px;
   height: 520px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(203, 255, 77, 0.14), transparent 70%);
+  background: radial-gradient(circle, rgba(210, 255, 60, 0.36), transparent 70%);
   left: -180px;
   bottom: -200px;
   pointer-events: none;
@@ -1849,13 +1883,13 @@ fieldset.card {
   position: absolute;
   width: 640px;
   height: 640px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(20, 22, 28, 0.05);
   border-radius: 50%;
   left: -290px;
   bottom: -300px;
   box-shadow:
-    0 0 0 70px rgba(255, 255, 255, 0.015),
-    0 0 0 140px rgba(255, 255, 255, 0.012);
+    0 0 0 70px rgba(20, 22, 28, 0.015),
+    0 0 0 140px rgba(20, 22, 28, 0.012);
   pointer-events: none;
 }
 .auth-story-content {
@@ -1871,7 +1905,7 @@ fieldset.card {
   letter-spacing: -0.065em;
 }
 .auth-story h2 > span {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .auth-story-content > p {
   color: var(--muted);
@@ -1886,7 +1920,7 @@ fieldset.card {
   border: 1px solid var(--border-2);
   border-radius: 16px;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--surface-solid);
   max-width: 420px;
   transform: rotate(-2.5deg);
   box-shadow: var(--shadow);
@@ -2042,9 +2076,9 @@ fieldset.card {
   box-shadow: 0 0 16px var(--lime-glow);
 }
 .auth-step.is-done b {
-  background: rgba(203, 255, 77, 0.16);
-  border-color: rgba(203, 255, 77, 0.45);
-  color: var(--lime);
+  background: rgba(210, 255, 60, 0.42);
+  border-color: rgba(80, 125, 0, 0.45);
+  color: var(--lime-text);
 }
 .auth-step-line {
   flex: 1;
@@ -2055,7 +2089,7 @@ fieldset.card {
 .recovery-question {
   padding: 1.1rem 1.2rem;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.28);
+  border: 1px solid rgba(41, 72, 216, 0.28);
   border-radius: var(--radius-sm);
   margin-bottom: 1.3rem;
 }
@@ -2065,7 +2099,7 @@ fieldset.card {
   font-size: 0.6875rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #a6b9ff;
+  color: var(--volt);
   margin-bottom: 7px;
 }
 .recovery-question strong {
@@ -2128,12 +2162,12 @@ fieldset.card {
     color 0.18s;
 }
 .nav a:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(20, 22, 28, 0.05);
   color: var(--text);
 }
 .nav a[aria-current="page"] {
-  color: var(--lime);
-  background: rgba(203, 255, 77, 0.1);
+  color: var(--lime-text);
+  background: rgba(210, 255, 60, 0.26);
 }
 /* The page you are on is marked with a single tally stroke. */
 .nav a[aria-current="page"]::before {
@@ -2144,7 +2178,7 @@ fieldset.card {
   bottom: 11px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--lime);
+  background: var(--lime-text);
   box-shadow: 0 0 12px var(--lime-glow);
 }
 .sidebar-note {
@@ -2155,7 +2189,7 @@ fieldset.card {
   background: var(--surface);
 }
 .sidebar-note > svg {
-  color: var(--lime);
+  color: var(--lime-text);
   margin-bottom: 14px;
 }
 .sidebar-note strong {
@@ -2172,7 +2206,7 @@ fieldset.card {
 }
 .sidebar-note a {
   font-size: 0.8125rem;
-  color: var(--lime);
+  color: var(--lime-text);
   text-decoration: none;
   font-weight: 600;
 }
@@ -2229,7 +2263,7 @@ fieldset.card {
   inset: 0;
   z-index: 45;
   border: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(20, 22, 28, 0.35);
   backdrop-filter: blur(3px);
 }
 .workspace-body {
@@ -2248,7 +2282,7 @@ fieldset.card {
   justify-content: space-between;
   gap: 1rem;
   border-bottom: 1px solid var(--border);
-  background: rgba(7, 8, 15, 0.8);
+  background: rgba(244, 241, 232, 0.88);
   backdrop-filter: blur(18px);
 }
 .workspace-topbar .row {
@@ -2323,6 +2357,8 @@ fieldset.card {
   border-radius: 22px;
   padding: 32px 38px;
   margin-bottom: 26px;
+  border: 1.5px solid var(--text);
+  box-shadow: var(--shadow-lift);
 }
 .banner-label {
   font-family: var(--font-mono), monospace;
@@ -2437,18 +2473,18 @@ fieldset.card {
   color: var(--faint);
 }
 .dashboard-stats .stat:nth-child(3) b {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .dashboard-stats .stat:nth-child(3) .stat-label svg {
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .live-strip {
   display: flex;
   align-items: center;
   gap: 18px;
   padding: 15px 20px;
-  background: rgba(203, 255, 77, 0.07);
-  border: 1px solid rgba(203, 255, 77, 0.25);
+  background: rgba(210, 255, 60, 0.18);
+  border: 1px solid rgba(80, 125, 0, 0.25);
   border-radius: 14px;
   margin-bottom: 26px;
 }
@@ -2462,7 +2498,7 @@ fieldset.card {
   align-items: center;
   gap: 10px;
   font-size: 0.875rem;
-  color: var(--lime);
+  color: var(--lime-text);
   text-decoration: none;
   font-weight: 600;
 }
@@ -2536,8 +2572,9 @@ fieldset.card {
   min-width: 0;
 }
 .course-card:hover {
-  border-color: var(--border-2);
-  transform: translateY(-3px);
+  border-color: var(--text);
+  transform: translate(-2px, -3px);
+  box-shadow: 5px 5px 0 var(--text);
 }
 .course-icon {
   display: grid;
@@ -2545,14 +2582,14 @@ fieldset.card {
   width: 46px;
   height: 46px;
   background: var(--volt-soft);
-  border: 1px solid rgba(107, 138, 255, 0.22);
+  border: 1px solid rgba(41, 72, 216, 0.22);
   color: var(--volt);
   border-radius: 13px;
 }
 .course-tone-1 .course-icon {
-  background: rgba(203, 255, 77, 0.1);
-  border-color: rgba(203, 255, 77, 0.25);
-  color: var(--lime);
+  background: rgba(210, 255, 60, 0.26);
+  border-color: rgba(80, 125, 0, 0.25);
+  color: var(--lime-text);
 }
 .course-tone-2 .course-icon {
   background: rgba(255, 196, 107, 0.1);
@@ -2611,11 +2648,11 @@ fieldset.card {
 }
 .course-card-links a.course-start {
   margin-left: auto;
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .create-course {
-  border-color: rgba(203, 255, 77, 0.3);
-  background: rgba(203, 255, 77, 0.04);
+  border-color: rgba(80, 125, 0, 0.3);
+  background: rgba(210, 255, 60, 0.10);
 }
 .empty-state {
   text-align: center;
@@ -2700,6 +2737,8 @@ fieldset.card {
   display: flex;
   align-items: center;
   gap: 26px;
+  border: 1.5px solid var(--text);
+  box-shadow: var(--shadow-lift);
 }
 .student-hero > div {
   flex: 1;
@@ -2740,14 +2779,14 @@ fieldset.card {
   gap: 9px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--lime);
+  color: var(--lime-text);
 }
 .attendance-bar {
   display: inline-block;
   width: 62px;
   height: 6px;
   border-radius: 100px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(20, 22, 28, 0.1);
   overflow: hidden;
   vertical-align: middle;
 }
@@ -2775,9 +2814,9 @@ fieldset.card {
   margin: 0 auto 28px;
   display: grid;
   place-items: center;
-  color: var(--lime);
-  background: rgba(203, 255, 77, 0.08);
-  border: 1px solid rgba(203, 255, 77, 0.25);
+  color: var(--lime-text);
+  background: rgba(210, 255, 60, 0.21);
+  border: 1px solid rgba(80, 125, 0, 0.25);
   border-radius: 36px;
   position: relative;
   overflow: hidden;
@@ -2787,7 +2826,7 @@ fieldset.card {
   width: 110px;
   height: 2px;
   position: absolute;
-  background: var(--lime);
+  background: var(--lime-text);
   top: 50%;
   box-shadow: 0 0 18px 2px var(--lime-glow);
   animation: scan-sweep 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
@@ -2834,9 +2873,9 @@ fieldset.card {
   margin-bottom: 24px;
 }
 .result-ok {
-  background: rgba(203, 255, 77, 0.08);
-  color: var(--lime);
-  border-color: rgba(203, 255, 77, 0.35);
+  background: rgba(210, 255, 60, 0.21);
+  color: var(--lime-text);
+  border-color: rgba(80, 125, 0, 0.35);
 }
 .result-bad {
   background: var(--bad-bg);
@@ -2889,8 +2928,8 @@ fieldset.card {
 .live-qr {
   text-align: center;
   padding: 30px;
-  background: rgba(203, 255, 77, 0.05);
-  border-color: rgba(203, 255, 77, 0.22);
+  background: rgba(210, 255, 60, 0.13);
+  border-color: rgba(80, 125, 0, 0.22);
 }
 .live-qr h2 {
   font-size: 1.5rem;
@@ -2912,7 +2951,7 @@ fieldset.card {
 }
 .countdown {
   font-size: 2.6rem;
-  color: var(--lime);
+  color: var(--lime-text);
   font-weight: 780;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
@@ -3006,7 +3045,7 @@ table.rt th {
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  background: #0f111b;
+  background: var(--ink-2);
   border-bottom: 1px solid var(--border);
 }
 table.rt td {
@@ -3020,7 +3059,7 @@ table.rt td strong {
   color: var(--text);
 }
 table.rt tbody tr:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(20, 22, 28, 0.025);
 }
 
 /* ============================================================================
@@ -3109,6 +3148,9 @@ table.rt tbody tr:hover {
 }
 
 @media (max-width: 980px) {
+  .landing-margin {
+    display: none;
+  }
   .landing-hero {
     grid-template-columns: 1fr;
     padding-top: 52px;
@@ -3201,7 +3243,7 @@ table.rt tbody tr:hover {
   }
   .menu-signin {
     display: block;
-    color: var(--lime);
+    color: var(--lime-text);
   }
   .desktop-break {
     display: none;
