@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TallyMark } from "@/components/ui";
+import { TallyWordmark } from "@/components/ui";
 import DemoQR from "@/components/DemoQR";
 import Icon from "@/components/Icon";
 
@@ -13,10 +13,7 @@ export default function AuthLayout({ children, register = false, aside }) {
     <div className="auth-shell">
       <aside className="auth-story">
         <Link href="/" className="brand">
-          <TallyMark size={34} />
-          <span>
-            Tally<span className="brand-period">.</span>
-          </span>
+          <TallyWordmark height={34} />
         </Link>
         <div className="auth-story-content">
           {aside || (

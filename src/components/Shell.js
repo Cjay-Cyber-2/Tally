@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { homeFor } from "@/lib/format";
-import { TallyMark } from "@/components/ui";
+import { TallyWordmark } from "@/components/ui";
 import Icon from "@/components/Icon";
 
 const NAV = {
@@ -108,10 +108,7 @@ export default function Shell({ roles, children, wide = false }) {
       </a>
       <aside className={`sidebar ${menu ? "is-open" : ""}`} id="workspace-navigation">
         <Link href={homeFor(user.role)} className="brand">
-          <TallyMark size={30} />
-          <span>
-            Tally<span className="brand-period">.</span>
-          </span>
+          <TallyWordmark height={30} />
         </Link>
         <div className="workspace-label">
           {user.role === "student" ? "Student workspace" : "Teaching workspace"}

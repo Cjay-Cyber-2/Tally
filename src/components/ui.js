@@ -13,7 +13,6 @@ export function TallyMark({ size = 34 }) {
 export function TallyWordmark({ height = 42 }) {
   return (
     <picture className="brand-wordmark">
-      <source srcSet="/logos/tally-wordmark-dark.png" media="(prefers-color-scheme: dark)" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logos/tally-wordmark-light.png" alt="Tally" style={{ height, width: 'auto' }} />
     </picture>

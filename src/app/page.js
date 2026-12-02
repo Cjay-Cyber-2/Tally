@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { homeFor } from "@/lib/format";
-import { TallyMark } from "@/components/ui";
+import { TallyWordmark } from "@/components/ui";
 import LandingPreview from "@/components/LandingPreview";
 import TallyCounter from "@/components/TallyCounter";
 import InstallApp from "@/components/InstallApp";
@@ -37,10 +37,7 @@ export default function Home() {
       <header className="landing-nav">
         <div className="landing-wrap nav-inner">
           <Link href="/" className="brand" aria-label="Tally home">
-            <TallyMark size={34} />
-            <span>
-              Tally<span className="brand-period">.</span>
-            </span>
+            <TallyWordmark height={34} />
           </Link>
           <nav
             className={`landing-links ${menu ? "is-open" : ""}`}
@@ -396,10 +393,7 @@ export default function Home() {
           </div>
           <footer className="landing-footer landing-wrap">
             <Link href="/" className="brand">
-              <TallyMark size={28} />
-              <span>
-                Tally<span className="brand-period">.</span>
-              </span>
+              <TallyWordmark height={26} />
             </Link>
             <span>Every class. Every student. Counted once.</span>
             <div>

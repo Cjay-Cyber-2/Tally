@@ -243,13 +243,15 @@ img {
 .brand-period {
   color: var(--lime-text);
 }
+/* The logo files are used exactly as supplied: never recoloured, never
+   placed on a coloured chip, never replaced with live text. */
 .brand-mark-logo {
   display: inline-flex;
   flex: none;
   overflow: hidden;
   border-radius: 9px;
-  background: var(--lime);
-  padding: 3px;
+  background: #fff;
+  border: 1px solid var(--border);
 }
 .brand-mark-logo img {
   display: block;
@@ -257,7 +259,12 @@ img {
   height: 100%;
   object-fit: contain;
 }
+.brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+}
 .brand-wordmark img {
+  display: block;
   object-fit: contain;
 }
 
