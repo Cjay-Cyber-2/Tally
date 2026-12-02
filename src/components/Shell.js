@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { homeFor } from '@/lib/format';
+import { TallyMark } from '@/components/ui';
 
 const NAV = {
   student: [
@@ -26,7 +27,6 @@ const NAV = {
 /**
  * Authenticated page frame. `roles` limits who may view it.
  * children is a function receiving the user, or plain nodes.
- * bare=true hides the header (projector view uses its own chrome).
  */
 export default function Shell({ roles, children, wide = false }) {
   const router = useRouter();
@@ -59,7 +59,10 @@ export default function Shell({ roles, children, wide = false }) {
   if (!user) {
     return (
       <div className="center-screen" role="status" aria-live="polite">
-        Loading…
+        <div className="loading-pill">
+          <span className="spinner" aria-hidden="true" />
+          <span>Loading Tally…</span>
+        </div>
       </div>
     );
   }
@@ -72,8 +75,10 @@ export default function Shell({ roles, children, wide = false }) {
       <header className="topbar">
         <div className="topbar-in">
           <Link href={homeFor(user.role)} className="brand">
-            Tally
+            <TallyMark size={32} />
+            <span>Tally</span>
           </Link>
+          <span className="role-pill">{user.role}</span>
           <nav aria-label="Main" className="nav">
             {nav.map(([href, label]) => (
               <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
@@ -81,9 +86,12 @@ export default function Shell({ roles, children, wide = false }) {
               </Link>
             ))}
           </nav>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
-            Sign out
-          </button>
+          <div className="topbar-user">
+            <span className="muted small user-name">{user.username}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
       <main id="main" className={wide ? 'page page-wide' : 'page'}>

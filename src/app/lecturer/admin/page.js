@@ -126,7 +126,12 @@ function CourseForm() {
 export default function Page() {
   return (
     <Shell roles={ADMIN}>
-      <h1>Admin</h1>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Administration</div>
+          <h1>Admin</h1>
+        </div>
+      </div>
       <AccountForm />
       <CourseForm />
     </Shell>

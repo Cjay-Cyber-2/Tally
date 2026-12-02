@@ -51,7 +51,15 @@ function Dashboard({ user }) {
 
   return (
     <>
-      <h1>Dashboard</h1>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Staff workspace</div>
+          <h1>Dashboard</h1>
+        </div>
+        <Link className="btn btn-primary" href="/lecturer/sessions/new">
+          + New session
+        </Link>
+      </div>
       <Alert kind="error">{error}</Alert>
       <div className="stats">
         <div className="stat">
@@ -71,8 +79,10 @@ function Dashboard({ user }) {
           <ul className="list">
             {open.map((c) => (
               <li key={c.courseId} className="row row-between">
-                <span>
-                  <strong>{c.courseCode}</strong> <span className="muted">{c.courseTitle}</span>
+                <span className="row">
+                  <span className="code-pill">{c.courseCode}</span>
+                  <span className="muted">{c.courseTitle}</span>
+                  <span className="badge badge-open">live</span>
                 </span>
                 <Link className="btn btn-primary btn-sm" href={`/lecturer/sessions/${c.openSessionId}`}>
                   Open live view
@@ -86,14 +96,18 @@ function Dashboard({ user }) {
       <section className="card" aria-labelledby="courses-h">
         <h2 id="courses-h">Courses</h2>
         {courses === null && !error ? <p className="muted">Loading…</p> : null}
-        {courses && courses.length === 0 ? <p className="muted">No courses yet. Create one below.</p> : null}
+        {courses && courses.length === 0 ? <p className="muted">No courses yet. Start a session or create a course to get started.</p> : null}
         <ul className="list">
           {(courses || []).map((c) => (
             <li key={c.courseId}>
               <div className="row row-between">
                 <div>
-                  <strong>{c.courseCode}</strong> <span className="muted">{c.courseTitle}</span>
-                  <div className="small muted">
+                  <div className="row">
+                    <span className="code-pill">{c.courseCode}</span>
+                    <strong>{c.courseTitle}</strong>
+                    {c.openSessionId ? <span className="badge badge-open">live</span> : null}
+                  </div>
+                  <div className="small muted" style={{ marginTop: '.25rem' }}>
                     {c.enrolledCount} enrolled{user.role === 'admin' && c.lecturerUsername ? ` · ${c.lecturerUsername}` : ''}
                   </div>
                 </div>

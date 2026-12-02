@@ -27,8 +27,11 @@ function History() {
         {(records || []).map((r) => (
           <li key={r.recordId} className="row row-between">
             <div>
-              <strong>{r.courseCode}</strong> <span className="muted">{r.courseTitle}</span>
-              <div className="small muted">{fmtDateTime(r.scanTime)}</div>
+              <div className="row">
+                <span className="code-pill">{r.courseCode}</span>
+                <strong>{r.courseTitle}</strong>
+              </div>
+              <div className="small muted" style={{ marginTop: '.2rem' }}>{fmtDateTime(r.scanTime)}</div>
             </div>
             <StatusBadge status={r.status} />
           </li>
@@ -43,11 +46,16 @@ export default function StudentHome() {
     <Shell roles={STUDENT}>
       {(user) => (
         <PrivacyGate>
-          <h1>Hello{user.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}</h1>
+          <div className="page-head">
+            <div>
+              <div className="eyebrow">Student portal</div>
+              <h1>Hello{user.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}</h1>
+            </div>
+          </div>
           <Link href="/student/scan" className="btn btn-primary btn-xl">
             Scan attendance code
           </Link>
-          <div className="card" style={{ marginTop: '1rem' }}>
+          <div className="card" style={{ marginTop: '1.1rem' }}>
             <History />
           </div>
         </PrivacyGate>

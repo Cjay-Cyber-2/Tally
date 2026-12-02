@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { Alert, Field } from '@/components/ui';
+import { Alert, Field, TallyMark } from '@/components/ui';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -29,38 +29,44 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="auth-page">
-      <h1>Student registration</h1>
-      <form className="card" onSubmit={submit}>
-        <Alert kind="error">{error}</Alert>
-        <Field id="fullName" label="Full name">
-          <input id="fullName" autoComplete="name" required value={f.fullName} onChange={set('fullName')} />
-        </Field>
-        <Field id="matric" label="Matric number">
-          <input id="matric" required value={f.matricNumber} onChange={set('matricNumber')} />
-        </Field>
-        <Field id="department" label="Department (optional)">
-          <input id="department" value={f.department} onChange={set('department')} />
-        </Field>
-        <Field id="username" label="Username">
-          <input id="username" autoComplete="username" required value={f.username} onChange={set('username')} />
-        </Field>
-        <Field id="email" label="Email">
-          <input id="email" type="email" autoComplete="email" required value={f.email} onChange={set('email')} />
-        </Field>
-        <Field id="password" label="Password" hint="Use at least 8 characters.">
-          <input id="password" type="password" autoComplete="new-password" minLength={8} required value={f.password} onChange={set('password')} aria-describedby="password-hint" />
-        </Field>
-        <p className="hint">
-          Your account will be tied to the phone you first sign in on. Use the phone you will bring to class.
+    <div className="auth-shell">
+      <div className="auth-page">
+        <div className="auth-brand">
+          <TallyMark size={48} />
+          <h1>Student registration</h1>
+          <p>Create your Tally student account.</p>
+        </div>
+        <form className="card card-hero" onSubmit={submit}>
+          <Alert kind="error">{error}</Alert>
+          <Field id="fullName" label="Full name">
+            <input id="fullName" autoComplete="name" required value={f.fullName} onChange={set('fullName')} />
+          </Field>
+          <Field id="matric" label="Matric number">
+            <input id="matric" required value={f.matricNumber} onChange={set('matricNumber')} />
+          </Field>
+          <Field id="department" label="Department (optional)">
+            <input id="department" value={f.department} onChange={set('department')} />
+          </Field>
+          <Field id="username" label="Username">
+            <input id="username" autoComplete="username" required value={f.username} onChange={set('username')} />
+          </Field>
+          <Field id="email" label="Email">
+            <input id="email" type="email" autoComplete="email" required value={f.email} onChange={set('email')} />
+          </Field>
+          <Field id="password" label="Password" hint="Use at least 8 characters.">
+            <input id="password" type="password" autoComplete="new-password" minLength={8} required value={f.password} onChange={set('password')} aria-describedby="password-hint" />
+          </Field>
+          <p className="hint" style={{ marginBottom: '1rem' }}>
+            Your account will be tied to the phone you first sign in on. Use the phone you will bring to class.
+          </p>
+          <button className="btn btn-primary btn-block" disabled={busy}>
+            {busy ? 'Creating…' : 'Create account'}
+          </button>
+        </form>
+        <p className="auth-footer">
+          Already registered? <Link href="/login">Sign in</Link>
         </p>
-        <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Creating…' : 'Create account'}
-        </button>
-      </form>
-      <p>
-        Already registered? <Link href="/login">Sign in</Link>
-      </p>
+      </div>
     </div>
   );
 }

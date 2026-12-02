@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, getDeviceToken, setDeviceToken } from '@/lib/api';
 import { homeFor } from '@/lib/format';
-import { Alert, Field } from '@/components/ui';
+import { Alert, Field, TallyMark } from '@/components/ui';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,32 +34,37 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="auth-page">
-      <h1>Tally</h1>
-      <p className="muted">Sign in to mark or manage attendance.</p>
-      <form className="card" onSubmit={submit}>
-        <h2>Sign in</h2>
-        {unbound ? (
-          <Alert kind="error">
-            <strong>This account is registered to a different device.</strong> For fairness, a student account works
-            on one phone only. You cannot reset this yourself. Please ask your lecturer or department to release the
-            registered device, then sign in again on the phone you want to use.
-          </Alert>
-        ) : null}
-        <Alert kind="error">{error}</Alert>
-        <Field id="email" label="Email">
-          <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field id="password" label="Password">
-          <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-      <p>
-        New student? <Link href="/register">Create an account</Link>
-      </p>
+    <div className="auth-shell">
+      <div className="auth-page">
+        <div className="auth-brand">
+          <TallyMark size={48} />
+          <h1>Tally</h1>
+          <p>Sign in to mark or manage attendance.</p>
+        </div>
+        <form className="card card-hero" onSubmit={submit}>
+          <h2>Sign in</h2>
+          {unbound ? (
+            <Alert kind="error">
+              <strong>This account is registered to a different device.</strong> For fairness, a student account works
+              on one phone only. You cannot reset this yourself. Please ask your lecturer or department to release the
+              registered device, then sign in again on the phone you want to use.
+            </Alert>
+          ) : null}
+          <Alert kind="error">{error}</Alert>
+          <Field id="email" label="Email">
+            <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field id="password" label="Password">
+            <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <button className="btn btn-primary btn-block" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+        <p className="auth-footer">
+          New student? <Link href="/register">Create an account</Link>
+        </p>
+      </div>
     </div>
   );
 }

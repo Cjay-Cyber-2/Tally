@@ -8,20 +8,37 @@ import { STAFF } from '@/lib/format';
 import Shell from '@/components/Shell';
 import { Alert, Field } from '@/components/ui';
 
-const RELAY_DEFAULTS = { maxDepth: 4, maxFanout: 3, peerDistanceM: 15, relayRadiusM: 30, grantTtlS: 20, issuerMoveLimitM: 10 };
+const RELAY_DEFAULTS = {
+  maxDepth: 10,
+  maxFanout: 3,
+  peerDistanceM: 15,
+  relayRadiusM: 30,
+  grantTtlS: 5,
+  issuerMoveLimitM: 10,
+};
+
+const HOP_RANGES = [
+  ['10', '5 to 10 steps (small class)'],
+  ['15', '10 to 15 steps (medium class)'],
+  ['20', '15 to 20 steps (large class)'],
+  ['25', '20 to 25 steps (very large class)'],
+  ['30', '25 to 30 steps (lecture hall)'],
+];
+
 const RELAY_LABELS = {
-  maxDepth: ['Maximum hops', 'How many times the code can pass from phone to phone.'],
-  maxFanout: ['Relays per student', 'How many people each verified student can pass the code to.'],
-  peerDistanceM: ['Peer distance (m)', 'Largest allowed distance between a student and the person they pass it to.'],
-  relayRadiusM: ['Relay radius (m)', 'Students joining through a relay must be this close to you. Cannot exceed the radius above.'],
-  grantTtlS: ['Relay code lifetime (s)', 'How long a relayed code stays valid.'],
-  issuerMoveLimitM: ['Issuer move limit (m)', 'How far a student may move after being verified and still pass the code on.'],
+  maxDepth: ['How far the code can pass', 'Pick a rough range for how many steps the code can travel—no need to count the class.'],
+  maxFanout: ['Shares per student', 'How many classmates each checked-in student can share the code with.'],
+  peerDistanceM: ['Distance between students (m)', 'How close two students must be to share a code.'],
+  relayRadiusM: ['Shared code distance (m)', 'Students joining through a classmate must still be within this distance from you. Cannot exceed the room size above.'],
+  grantTtlS: ['Shared code timer (seconds)', 'How long a shared code stays active before expiring (5–10 seconds works best).'],
+  issuerMoveLimitM: ['Move limit after check-in (m)', 'How far a student can walk away after checking in and still share the code.'],
 };
 
 function NewSession() {
   const router = useRouter();
   const [courses, setCourses] = useState(null);
-  const [courseId, setCourseId] = useState('');
+  const [courseCode, setCourseCode] = useState('');
+  const [courseTitle, setCourseTitle] = useState('');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [radius, setRadius] = useState('50');
@@ -36,13 +53,21 @@ function NewSession() {
 
   useEffect(() => {
     const c = new AbortController();
-    const pre = new URLSearchParams(window.location.search).get('courseId');
-    if (pre) setCourseId(pre);
+    const pre = Number(new URLSearchParams(window.location.search).get('courseId'));
     api('/courses', { signal: c.signal })
-      .then((d) => setCourses(d.courses))
+      .then((d) => {
+        setCourses(d.courses);
+        if (pre) {
+          const found = d.courses.find((item) => item.courseId === pre);
+          if (found) setCourseCode(found.courseCode);
+        }
+      })
       .catch((e) => e.name !== 'AbortError' && setError(e.message));
     return () => c.abort();
   }, []);
+
+  const normalizedCode = courseCode.trim().toUpperCase();
+  const matchedCourse = (courses || []).find((c) => c.courseCode.toUpperCase() === normalizedCode);
 
   async function useHere() {
     setLocBusy(true);
@@ -51,7 +76,7 @@ function NewSession() {
       const p = await getPosition();
       setLat(p.latitude.toFixed(6));
       setLng(p.longitude.toFixed(6));
-      setLocNote(`Location set (accuracy about ${Math.round(p.accuracy)} m). You can still edit the numbers.`);
+      setLocNote(`Location set (accuracy about ${Math.round(p.accuracy)} m). You can still adjust the numbers.`);
     } catch (e) {
       setLocNote(e.message);
     }
@@ -66,24 +91,43 @@ function NewSession() {
     const longitude = Number(lng);
     const radiusM = Number(radius);
     const maxAccuracyM = Number(maxAcc);
-    if (!courseId) return setError('Choose a course.');
+    if (!normalizedCode) return setError('Enter a course code.');
+    if (!matchedCourse && (normalizedCode.length > 20 || !/^[A-Za-z0-9 ._-]+$/.test(normalizedCode))) {
+      return setError('Course code must be 1–20 characters (letters, numbers, spaces, ., _, -).');
+    }
     if (lat === '' || lng === '' || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180)
-      return setError('Enter a valid latitude (-90 to 90) and longitude (-180 to 180), or use your current location.');
-    if (!(radiusM > 0) || !(maxAccuracyM > 0)) return setError('Radius and maximum accuracy must be greater than zero.');
-    const body = { courseId: Number(courseId), latitude, longitude, radiusM, maxAccuracyM, scanMode: mode };
+      return setError('Enter a valid latitude (-90 to 90) and longitude (-180 to 180), or tap Use my current location.');
+    if (!(radiusM > 0) || !(maxAccuracyM > 0)) return setError('Room distance and GPS accuracy limit must be greater than zero.');
+    const body = { latitude, longitude, radiusM, maxAccuracyM, scanMode: mode };
     if (mode === 'relay') {
       const rc = {};
       for (const k of Object.keys(RELAY_DEFAULTS)) {
         const n = Number(relay[k]);
-        if (!Number.isFinite(n) || n <= 0) return setError(`${RELAY_LABELS[k][0]} must be a number greater than zero.`);
+        if (!Number.isFinite(n) || n <= 0) return setError(`${RELAY_LABELS[k][0]} must be greater than zero.`);
         rc[k] = n;
       }
-      if (rc.relayRadiusM > radiusM) return setError('The relay radius cannot be larger than the session radius.');
+      if (rc.relayRadiusM > radiusM) return setError('Shared code distance cannot be larger than the room size above.');
       body.relayConfig = rc;
     }
     setBusy(true);
     try {
-      const d = await api('/sessions', { method: 'POST', body });
+      let list = courses;
+      if (!list) {
+        const res = await api('/courses');
+        list = res.courses;
+        setCourses(list);
+      }
+      const existing = list.find((c) => c.courseCode.toUpperCase() === normalizedCode);
+      let targetCourseId = existing ? existing.courseId : null;
+      if (!targetCourseId) {
+        const created = await api('/courses', {
+          method: 'POST',
+          body: { courseCode: normalizedCode, courseTitle: courseTitle.trim() || normalizedCode },
+        });
+        targetCourseId = created.course.courseId;
+        setCourses([...list, created.course]);
+      }
+      const d = await api('/sessions', { method: 'POST', body: { ...body, courseId: targetCourseId } });
       router.push(`/lecturer/sessions/${d.session.sessionId}`);
     } catch (err) {
       if (err.code === 'CONFLICT' && err.body && err.body.sessionId) setConflict(err.body.sessionId);
@@ -92,9 +136,23 @@ function NewSession() {
     }
   }
 
+  const courseHint = matchedCourse
+    ? `Matched: ${matchedCourse.courseCode} – ${matchedCourse.courseTitle}`
+    : courses && normalizedCode
+      ? 'Course not created yet — it will be added automatically when you start the session.'
+      : 'Type a course code (for example, COM 111).';
+
   return (
     <>
-      <h1>Start a session</h1>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Attendance session</div>
+          <h1>Start a session</h1>
+        </div>
+        <Link href="/lecturer" className="btn btn-ghost btn-sm">
+          Back to dashboard
+        </Link>
+      </div>
       <form onSubmit={submit} noValidate>
         <Alert kind="error">{error}</Alert>
         {conflict ? (
@@ -106,20 +164,39 @@ function NewSession() {
         ) : null}
 
         <section className="card">
-          <Field id="course" label="Course">
-            <select id="course" required value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-              <option value="">{courses ? 'Choose a course' : 'Loading…'}</option>
-              {(courses || []).map((c) => (
-                <option key={c.courseId} value={c.courseId}>
-                  {c.courseCode} – {c.courseTitle}
-                </option>
-              ))}
-            </select>
+          <Field id="course" label="Course code" hint={courseHint}>
+            <input
+              id="course"
+              list="course-codes"
+              required
+              autoCapitalize="characters"
+              placeholder="e.g. COM 111"
+              value={courseCode}
+              onChange={(e) => setCourseCode(e.target.value)}
+              aria-describedby="course-hint"
+            />
           </Field>
+          <datalist id="course-codes">
+            {(courses || []).map((c) => (
+              <option key={c.courseId} value={c.courseCode}>
+                {c.courseTitle}
+              </option>
+            ))}
+          </datalist>
+          {courses && normalizedCode && !matchedCourse ? (
+            <Field id="courseTitle" label="Course title (optional)">
+              <input
+                id="courseTitle"
+                placeholder={normalizedCode}
+                value={courseTitle}
+                onChange={(e) => setCourseTitle(e.target.value)}
+              />
+            </Field>
+          ) : null}
         </section>
 
         <section className="card" aria-labelledby="venue-h">
-          <h2 id="venue-h">Venue</h2>
+          <h2 id="venue-h">Classroom location</h2>
           <button type="button" className="btn btn-block" onClick={useHere} disabled={locBusy}>
             {locBusy ? 'Finding location…' : 'Use my current location'}
           </button>
@@ -131,48 +208,64 @@ function NewSession() {
             <Field id="lng" label="Longitude">
               <input id="lng" inputMode="decimal" value={lng} onChange={(e) => setLng(e.target.value)} />
             </Field>
-            <Field id="radius" label="Radius (metres)" hint="Students must be within this distance of the venue point.">
+            <Field id="radius" label="Room distance (metres)" hint="Students must be within this distance of you to check in.">
               <input id="radius" inputMode="decimal" value={radius} onChange={(e) => setRadius(e.target.value)} aria-describedby="radius-hint" />
             </Field>
-            <Field id="acc" label="Max accuracy (metres)" hint="Readings less accurate than this are refused.">
+            <Field id="acc" label="GPS accuracy limit (metres)" hint="Readings less accurate than this are ignored.">
               <input id="acc" inputMode="decimal" value={maxAcc} onChange={(e) => setMaxAcc(e.target.value)} aria-describedby="acc-hint" />
             </Field>
           </div>
         </section>
 
-        <fieldset className="card" style={{ border: '1px solid var(--border)' }}>
-          <legend style={{ fontWeight: 700 }}>How will students get the code?</legend>
+        <fieldset className="card">
+          <legend style={{ fontWeight: 700, padding: '0 .35rem' }}>How will students check in?</legend>
           <label className="check">
             <input type="radio" name="mode" value="direct" checked={mode === 'direct'} onChange={() => setMode('direct')} />
             <span>
-              <strong>Direct Mode</strong>
-              Show one code on a projector, monitor or your phone; every student scans it from their seat. Best for smaller rooms or any room with projection.
+              <strong>Show one code to everyone</strong>
+              Display one rotating code on a projector, monitor, or your phone. Every student scans it directly. Best for smaller rooms or rooms with a projector.
             </span>
           </label>
           <label className="check">
             <input type="radio" name="mode" value="relay" checked={mode === 'relay'} onChange={() => setMode('relay')} />
             <span>
-              <strong>Relay Mode</strong>
-              Show the code to the students nearest you; once verified, their phones show a code for the people behind them, so it spreads through the room. Best for large classes with only your phone.
+              <strong>Let students pass the code</strong>
+              Show the code to students closest to you; once checked in, their phones share a quick code with classmates behind them. Best for large halls using only your phone.
             </span>
           </label>
         </fieldset>
 
         {mode === 'relay' ? (
           <section className="card" aria-labelledby="relay-h">
-            <h2 id="relay-h">Relay settings</h2>
+            <h2 id="relay-h">Code sharing settings</h2>
             <div className="grid-2">
-              {Object.keys(RELAY_DEFAULTS).map((k) => (
-                <Field key={k} id={`r-${k}`} label={RELAY_LABELS[k][0]} hint={RELAY_LABELS[k][1]}>
-                  <input
-                    id={`r-${k}`}
-                    inputMode="decimal"
-                    value={relay[k]}
-                    aria-describedby={`r-${k}-hint`}
-                    onChange={(e) => setRelay((s) => ({ ...s, [k]: e.target.value }))}
-                  />
-                </Field>
-              ))}
+              <Field id="r-maxDepth" label={RELAY_LABELS.maxDepth[0]} hint={RELAY_LABELS.maxDepth[1]}>
+                <select
+                  id="r-maxDepth"
+                  value={relay.maxDepth}
+                  aria-describedby="r-maxDepth-hint"
+                  onChange={(e) => setRelay((s) => ({ ...s, maxDepth: e.target.value }))}
+                >
+                  {HOP_RANGES.map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {Object.keys(RELAY_DEFAULTS)
+                .filter((k) => k !== 'maxDepth')
+                .map((k) => (
+                  <Field key={k} id={`r-${k}`} label={RELAY_LABELS[k][0]} hint={RELAY_LABELS[k][1]}>
+                    <input
+                      id={`r-${k}`}
+                      inputMode="decimal"
+                      value={relay[k]}
+                      aria-describedby={`r-${k}-hint`}
+                      onChange={(e) => setRelay((s) => ({ ...s, [k]: e.target.value }))}
+                    />
+                  </Field>
+                ))}
             </div>
           </section>
         ) : null}

@@ -120,7 +120,12 @@ function Students() {
 
   return (
     <>
-      <h1>Students and devices</h1>
+      <div className="page-head">
+        <div>
+          <div className="eyebrow">Device binding</div>
+          <h1>Students and devices</h1>
+        </div>
+      </div>
       <form
         className="card"
         onSubmit={(e) => {
