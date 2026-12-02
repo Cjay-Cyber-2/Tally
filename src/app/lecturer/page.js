@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { STAFF } from '@/lib/format';
 import Shell from '@/components/Shell';
+import InstallApp from '@/components/InstallApp';
 import { Alert, Field } from '@/components/ui';
 
 function Dashboard({ user }) {
@@ -155,6 +156,9 @@ function Dashboard({ user }) {
           As an admin, create courses for lecturers from the <Link href="/lecturer/admin">Admin page</Link>.
         </p>
       )}
+      <div style={{ marginTop: '1.1rem' }}>
+        <InstallApp />
+      </div>
     </>
   );
 }

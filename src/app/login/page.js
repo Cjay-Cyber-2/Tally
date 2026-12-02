@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, getDeviceToken, setDeviceToken } from '@/lib/api';
 import { homeFor } from '@/lib/format';
-import { Alert, Field, TallyMark } from '@/components/ui';
+import { Alert, Field, TallyWordmark } from '@/components/ui';
+import InstallApp from '@/components/InstallApp';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,9 +38,9 @@ export default function LoginPage() {
     <div className="auth-shell">
       <div className="auth-page">
         <div className="auth-brand">
-          <TallyMark size={48} />
-          <h1>Tally</h1>
-          <p>Sign in to mark or manage attendance.</p>
+          <TallyWordmark height={44} />
+          <h1 className="sr-only">Tally</h1>
+          <p style={{ marginTop: '.6rem' }}>Sign in to mark or manage attendance.</p>
         </div>
         <form className="card card-hero" onSubmit={submit}>
           <h2>Sign in</h2>
@@ -64,6 +65,9 @@ export default function LoginPage() {
         <p className="auth-footer">
           New student? <Link href="/register">Create an account</Link>
         </p>
+        <div style={{ marginTop: '1.15rem' }}>
+          <InstallApp />
+        </div>
       </div>
     </div>
   );

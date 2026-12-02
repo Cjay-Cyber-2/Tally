@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime, STUDENT } from '@/lib/format';
 import Shell from '@/components/Shell';
 import PrivacyGate from '@/components/PrivacyGate';
+import InstallApp from '@/components/InstallApp';
 import { Alert, StatusBadge } from '@/components/ui';
 
 function History() {
@@ -58,6 +59,7 @@ export default function StudentHome() {
           <div className="card" style={{ marginTop: '1.1rem' }}>
             <History />
           </div>
+          <InstallApp />
         </PrivacyGate>
       )}
     </Shell>

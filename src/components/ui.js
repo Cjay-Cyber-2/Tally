@@ -1,14 +1,19 @@
 export function TallyMark({ size = 34 }) {
   return (
-    <span className="brand-mark" style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-        <path d="M16 4h3a1 1 0 0 1 1 1v3" />
-        <path d="M4 16v3a1 1 0 0 0 1 1h3" />
-        <path d="M16 20h3a1 1 0 0 0 1-1v-3" />
-        <path d="m8.5 12.2 2.3 2.3 4.8-5" />
-      </svg>
+    <span className="brand-mark-logo" style={{ width: size, height: size }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logos/tally-icon.png" alt="" width={size} height={size} />
     </span>
+  );
+}
+
+export function TallyWordmark({ height = 42 }) {
+  return (
+    <picture className="brand-wordmark">
+      <source srcSet="/logos/tally-wordmark-dark.png" media="(prefers-color-scheme: dark)" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logos/tally-wordmark-light.png" alt="Tally" style={{ height, width: 'auto' }} />
+    </picture>
   );
 }
 

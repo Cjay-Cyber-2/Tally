@@ -3,7 +3,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { Alert, Field, TallyMark } from '@/components/ui';
+import { Alert, Field, TallyWordmark } from '@/components/ui';
+import InstallApp from '@/components/InstallApp';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function RegisterPage() {
     <div className="auth-shell">
       <div className="auth-page">
         <div className="auth-brand">
-          <TallyMark size={48} />
+          <TallyWordmark height={42} />
           <h1>Student registration</h1>
           <p>Create your Tally student account.</p>
         </div>
@@ -66,6 +67,9 @@ export default function RegisterPage() {
         <p className="auth-footer">
           Already registered? <Link href="/login">Sign in</Link>
         </p>
+        <div style={{ marginTop: '1.15rem' }}>
+          <InstallApp />
+        </div>
       </div>
     </div>
   );
