@@ -218,18 +218,18 @@ function NewSession() {
         </section>
 
         <fieldset className="card">
-          <legend style={{ fontWeight: 700, padding: '0 .35rem' }}>How will students check in?</legend>
+          <legend style={{ fontWeight: 700, padding: '0 .35rem' }}>How will students get the code?</legend>
           <label className="check">
             <input type="radio" name="mode" value="direct" checked={mode === 'direct'} onChange={() => setMode('direct')} />
             <span>
-              <strong>Show one code to everyone</strong>
+              <strong>Direct Mode</strong>
               Display one rotating code on a projector, monitor, or your phone. Every student scans it directly. Best for smaller rooms or rooms with a projector.
             </span>
           </label>
           <label className="check">
             <input type="radio" name="mode" value="relay" checked={mode === 'relay'} onChange={() => setMode('relay')} />
             <span>
-              <strong>Let students pass the code</strong>
+              <strong>Relay Mode</strong>
               Show the code to students closest to you; once checked in, their phones share a quick code with classmates behind them. Best for large halls using only your phone.
             </span>
           </label>
