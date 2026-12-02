@@ -69,6 +69,9 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--text);
+  /* Plus Jakarta Sans has a narrow word space. A little extra keeps
+     sentences from running together, in body copy and headings alike. */
+  word-spacing: 0.06em;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -100,7 +103,8 @@ h1,
 h2,
 h3 {
   line-height: 1.1;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
+  word-spacing: 0.1em;
   font-weight: 760;
 }
 h1 {
@@ -236,7 +240,7 @@ img {
   gap: 0.6rem;
   font-size: 1.55rem;
   font-weight: 800;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.03em;
   color: var(--text);
   text-decoration: none;
 }
@@ -960,16 +964,17 @@ fieldset.card {
 }
 .hero-copy h1 {
   font-size: clamp(3.6rem, 7.4vw, 6.6rem);
-  letter-spacing: -0.075em;
+  letter-spacing: -0.04em;
   line-height: 0.93;
   font-weight: 820;
   margin-bottom: 1.8rem;
+  word-spacing: 0.14em;
 }
 .hero-count {
   color: var(--text);
   position: relative;
   display: inline-block;
-  padding: 0 0.08em;
+  padding: 0 0.08em 0 0;
   background: linear-gradient(var(--lime), var(--lime)) no-repeat 0 88% / 0% 0.5em;
   animation: highlighter 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.45s forwards;
 }
@@ -1099,7 +1104,7 @@ fieldset.card {
 .tally-counter-value {
   font-size: 1.9rem;
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.03em;
   color: var(--lime-text);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -1243,7 +1248,7 @@ fieldset.card {
 .demo-ticket h2 {
   font-size: 1.7rem;
   margin: 15px 0;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.025em;
 }
 .demo-mode {
   display: flex;
@@ -1483,7 +1488,8 @@ fieldset.card {
   font-size: clamp(2.1rem, 3.6vw, 3.3rem);
   line-height: 1.06;
   margin-bottom: 0;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.03em;
+  word-spacing: 0.14em;
 }
 .section-heading h2 span {
   color: var(--faint);
@@ -1803,9 +1809,10 @@ fieldset.card {
 .closing-inner h2 {
   font-size: clamp(2.8rem, 6vw, 5rem);
   line-height: 0.98;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.035em;
   color: var(--lime-ink);
   margin-bottom: 0;
+  word-spacing: 0.14em;
 }
 .closing-inner h2 span {
   color: rgba(11, 17, 2, 0.55);
@@ -1909,7 +1916,8 @@ fieldset.card {
   line-height: 1.02;
   font-weight: 820;
   margin: 24px 0;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.035em;
+  word-spacing: 0.14em;
 }
 .auth-story h2 > span {
   color: var(--lime-text);
@@ -1999,7 +2007,7 @@ fieldset.card {
 }
 .auth-brand h1 {
   font-size: clamp(2.1rem, 3.4vw, 2.7rem);
-  letter-spacing: -0.065em;
+  letter-spacing: -0.03em;
   margin-bottom: 12px;
 }
 .auth-brand p {
@@ -2378,8 +2386,9 @@ fieldset.card {
   font-size: 2.3rem;
   margin: 12px 0;
   font-weight: 800;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.03em;
   color: var(--lime-ink);
+  word-spacing: 0.14em;
 }
 .dashboard-banner p {
   max-width: 400px;
@@ -2457,7 +2466,7 @@ fieldset.card {
   display: block;
   font-size: 2.3rem;
   color: var(--text);
-  letter-spacing: -0.055em;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   font-weight: 780;
   font-variant-numeric: tabular-nums;
@@ -2619,7 +2628,7 @@ fieldset.card {
 .course-card h3 {
   font-size: 1.1rem;
   margin: 6px 0 0;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 .course-enrolment {
   display: flex;
@@ -2701,7 +2710,7 @@ fieldset.card {
 }
 .install-head h2 {
   font-size: 0.9375rem;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
   margin-bottom: 4px;
 }
 .install-head p {
@@ -2961,7 +2970,7 @@ fieldset.card {
   color: var(--lime-text);
   font-weight: 780;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 .projector {
   position: fixed;
@@ -2992,7 +3001,7 @@ fieldset.card {
 .pj-title {
   font-size: clamp(1.3rem, 3vw, 2.5rem);
   font-weight: 750;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 .pj-count {
   font-size: clamp(1.5rem, 4vw, 3rem);
